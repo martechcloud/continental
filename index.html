@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#38A34A" />
+  <meta name="description" content="Continental Bazaar (C-Bazaar) – B2B raw grocery supplier for Chinese food carts and restaurants. Daily Deals, Trusted Delivery, Guaranteed Low Prices and Free Delivery." />
+  <title>C-Bazaar | Daily Deals, Trusted Delivery</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ============ Animated background ============ -->
+  <div class="bg" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <span class="blob b3"></span>
+    <div class="grid"></div>
+  </div>
+  <canvas id="particles" aria-hidden="true"></canvas>
+
+  <header class="topbar" id="topbar">
+    <a href="#home" class="brand"><img src="logo.png" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
+    <nav class="nav" id="nav">
+      <a href="#why">Why Us</a>
+      <a href="#serve">Who We Serve</a>
+      <a href="#how">How It Works</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <div class="top-actions">
+      <a href="#home" class="btn btn-primary btn-sm" id="headerCta">Partner Login</a>
+      <button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ HERO / BANNER ============ -->
+    <section class="hero" id="home">
+      <div class="hero-copy reveal">
+        <p class="chip"><span class="dot"></span> B2B Raw Grocery Supplier</p>
+        <h1 class="hero-title">
+          Raw groceries for<br />
+          <span class="grad-text">Chinese kitchens</span>,<br />
+          at the <span class="underline">lowest price</span>.
+        </h1>
+        <p class="hero-sub">Rice, sauces, cornflour, oil and every raw essential — delivered free to your cart, stall or hotel. <strong>Daily Deals. Trusted Delivery.</strong></p>
+
+        <!-- Phone entry -->
+        <div class="entry" id="entry">
+          <div class="entry-glow" aria-hidden="true"></div>
+
+          <form id="loginForm" class="entry-form" novalidate>
+            <p class="entry-title">Tie-up partner? <span>Enter your mobile number to start purchasing.</span></p>
+            <div class="entry-row">
+              <label for="phone" class="sr-only">Mobile number</label>
+              <div class="phone-field" id="phoneField">
+                <span class="cc">+91</span>
+                <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
+                       maxlength="10" placeholder="Mobile number" required aria-describedby="phoneMsg" />
+                <span class="valid-tick" aria-hidden="true">✓</span>
+              </div>
+              <button type="submit" class="btn btn-primary" id="loginBtn" disabled>
+                <span class="btn-label">Enter</span>
+                <span class="spinner" aria-hidden="true"></span>
+                <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </button>
+            </div>
+            <p class="msg" id="phoneMsg" role="status" aria-live="polite"></p>
+            <div class="entry-note" id="notPartner" hidden>
+              <p><b>You're not a C-Bazaar partner yet.</b> This number isn't in our partner list. To become a tie-up partner, or if you've changed your number, call or WhatsApp us:</p>
+              <div class="note-actions">
+                <a class="btn btn-ghost btn-sm" href="tel:+918983450203">📞 Call</a>
+                <a class="btn btn-ghost btn-sm" href="https://wa.me/918983450203" target="_blank" rel="noopener">💬 WhatsApp</a>
+              </div>
+            </div>
+          </form>
+
+          <!-- Step 2: SMS code -->
+          <form id="otpForm" class="entry-form" novalidate hidden>
+            <p class="entry-title">Enter the 6-digit code <span>Sent by SMS to <b id="otpSentTo"></b></span></p>
+            <div class="entry-row">
+              <label for="otp" class="sr-only">6-digit code</label>
+              <div class="phone-field otp-field" id="otpField">
+                <input id="otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code"
+                       maxlength="6" placeholder="6-digit code" aria-describedby="otpMsg" />
+                <span class="valid-tick" aria-hidden="true">✓</span>
+              </div>
+              <button type="submit" class="btn btn-primary" id="otpBtn" disabled>
+                <span class="btn-label">Verify</span>
+                <span class="spinner" aria-hidden="true"></span>
+                <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </button>
+            </div>
+            <p class="msg" id="otpMsg" role="status" aria-live="polite"></p>
+            <div class="otp-links">
+              <button type="button" class="link-btn" id="resendBtn" disabled>Resend code</button>
+              <span class="otp-timer" id="resendTimer"></span>
+              <button type="button" class="link-btn" id="otpChange">Change number</button>
+            </div>
+          </form>
+          <div id="recaptcha"></div>
+
+          <div class="entry-done" id="entryDone" hidden>
+            <span class="done-ico">✓</span>
+            <div>
+              <p class="done-title">Welcome, partner <b id="donePhone"></b></p>
+              <p class="done-sub">Today's deals are ready for you.</p>
+              <div class="done-actions">
+                <a href="order.html" class="btn btn-primary btn-sm">Open Order Page
+                  <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                <button type="button" class="link-btn" id="changeNumber">Use a different number</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><b data-count="80" data-suffix="%">0%</b><span>of tie-up partners buy only from us</span></div>
+          <div class="stat"><b data-count="0" data-prefix="₹">₹0</b><span>delivery charges, always</span></div>
+          <div class="stat"><b data-count="100" data-suffix="%">0%</b><span>B2B · built for businesses</span></div>
+        </div>
+      </div>
+
+      <div class="hero-visual reveal" aria-hidden="true">
+        <div class="orbit">
+          <div class="ring r1"></div>
+          <div class="ring r2"></div>
+          <div class="ring r3"></div>
+          <div class="core">
+            <span class="core-label">Guaranteed</span>
+            <span class="core-big">LOW</span>
+            <span class="core-label">PRICES</span>
+          </div>
+          <span class="sat s1">🍚</span>
+          <span class="sat s2">🥢</span>
+          <span class="sat s3">🫙</span>
+          <span class="sat s4">🌽</span>
+          <span class="sat s5">🛢️</span>
+          <span class="sat s6">🌶️</span>
+        </div>
+        <div class="float-card fc1"><span class="fc-ico">🚚</span><div><b>Free Delivery</b><small>On every order</small></div></div>
+        <div class="float-card fc2"><span class="fc-ico">⚡</span><div><b>Daily Deals</b><small>Fresh prices every morning</small></div></div>
+      </div>
+    </section>
+
+    <!-- ============ PROMISE TICKER ============ -->
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track" id="tickerTrack"></div>
+    </div>
+
+    <!-- ============ WHY ============ -->
+    <section class="section why" id="why">
+      <div class="section-head reveal">
+        <p class="eyebrow">Why C-Bazaar</p>
+        <h2>The bazaar that <span class="grad-text">keeps your margins</span></h2>
+      </div>
+      <div class="why-grid">
+        <article class="why-card tilt reveal">
+          <div class="why-ico">₹</div>
+          <h3>Guaranteed Low Prices</h3>
+          <p>The lowest and best price among sellers — only at Continental Bazaar.</p>
+        </article>
+        <article class="why-card tilt reveal">
+          <div class="why-ico">🚚</div>
+          <h3>Free Delivery</h3>
+          <p>Zero delivery charges for our partners. Your stock reaches your cart or kitchen, on time.</p>
+        </article>
+        <article class="why-card tilt reveal">
+          <div class="why-ico">🤝</div>
+          <h3>Trusted by 80% Partners</h3>
+          <p>8 out of 10 of our tie-up businesses buy their raw material only from us.</p>
+        </article>
+        <article class="why-card tilt reveal">
+          <div class="why-ico">⚡</div>
+          <h3>Daily Deals</h3>
+          <p>Fresh discounted rates every day on rice, sauces, oil, cornflour and more.</p>
+        </article>
+      </div>
+
+      <div class="promise reveal">
+        <div class="promise-glow" aria-hidden="true"></div>
+        <div>
+          <p class="eyebrow light">Our Price Promise</p>
+          <h3>Guaranteed Low Prices — <span class="yellow">only at Continental Bazaar.</span></h3>
+        </div>
+        <a href="#home" class="btn btn-yellow js-to-entry">Start Purchasing</a>
+      </div>
+    </section>
+
+    <!-- ============ WHAT WE SUPPLY ============ -->
+    <section class="section" id="supply">
+      <div class="section-head reveal">
+        <p class="eyebrow">What We Supply</p>
+        <h2>Every raw essential for <span class="grad-text">Chinese cooking</span></h2>
+      </div>
+      <ul class="supply-grid">
+        <li class="supply reveal"><span>🍚</span>Rice</li>
+        <li class="supply reveal"><span>🍜</span>Noodles</li>
+        <li class="supply reveal"><span>🫙</span>Soy &amp; Chilli Sauces</li>
+        <li class="supply reveal"><span>🌽</span>Cornflour</li>
+        <li class="supply reveal"><span>🛢️</span>Cooking Oil</li>
+        <li class="supply reveal"><span>🧴</span>Vinegar</li>
+        <li class="supply reveal"><span>🧂</span>Salt &amp; Seasoning</li>
+        <li class="supply reveal"><span>🌾</span>Maida &amp; Flours</li>
+      </ul>
+    </section>
+
+    <!-- ============ SERVE ============ -->
+    <section class="section" id="serve">
+      <div class="section-head reveal">
+        <p class="eyebrow">Who We Serve</p>
+        <h2>Built for every <span class="grad-text">Chinese food business</span></h2>
+      </div>
+      <div class="serve-grid">
+        <article class="serve-card reveal">
+          <span class="serve-emoji">🛒</span>
+          <h3>Food Carts &amp; Stalls</h3>
+          <p>Small, frequent orders delivered free — so your cart never runs out mid-service.</p>
+        </article>
+        <article class="serve-card reveal">
+          <span class="serve-emoji">🏨</span>
+          <h3>Hotels &amp; Restaurants</h3>
+          <p>Bulk supply of rice, sauces and oil at wholesale rates, with reliable scheduled delivery.</p>
+        </article>
+        <article class="serve-card reveal">
+          <span class="serve-emoji">🍜</span>
+          <h3>Cloud Kitchens</h3>
+          <p>Consistent quality raw material so every plate tastes the same.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ HOW ============ -->
+    <section class="section" id="how">
+      <div class="section-head reveal">
+        <p class="eyebrow">How It Works</p>
+        <h2>From order to kitchen in <span class="grad-text">3 steps</span></h2>
+      </div>
+      <ol class="steps">
+        <li class="step reveal"><span class="step-no">01</span><h3>Enter your number</h3><p>Use your registered mobile number — no passwords.</p></li>
+        <li class="step reveal"><span class="step-no">02</span><h3>Pick today's deals</h3><p>Choose rice, sauces, oil and staples at the day's best rates.</p></li>
+        <li class="step reveal"><span class="step-no">03</span><h3>Free delivery</h3><p>We deliver to your cart or kitchen. Pay as agreed in your tie-up.</p></li>
+      </ol>
+    </section>
+
+    <!-- ============ CONTACT ============ -->
+    <section class="section contact" id="contact">
+      <div class="contact-card reveal">
+        <div>
+          <p class="eyebrow">Become a Partner</p>
+          <h2>Run a Chinese cart or hotel?<br /><span class="grad-text">Tie up with C-Bazaar.</span></h2>
+          <p class="muted">Get guaranteed low prices and free delivery on all your raw groceries.</p>
+        </div>
+        <div class="contact-actions">
+          <a href="tel:+910000000000" class="btn btn-primary">📞 Call Us</a>
+          <a href="https://wa.me/910000000000" class="btn btn-ghost" target="_blank" rel="noopener">💬 WhatsApp</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <img src="logo.png" alt="C-Bazaar" class="footer-logo" />
+    <p>Continental Bazaar · B2B Raw Grocery Trading</p>
+    <p class="muted small">© <span id="year"></span> Continental Bazaar. Daily Deals, Trusted Delivery.</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="firebase-config.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

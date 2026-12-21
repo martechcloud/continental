@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#38A34A" />
+  <meta name="robots" content="noindex" />
+  <title>Order | C-Bazaar</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="order.css" />
+</head>
+<body class="order-page">
+
+  <div class="bg" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <div class="grid"></div>
+  </div>
+
+  <header class="topbar">
+    <a href="index.html" class="brand"><img src="logo.png" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
+    <div class="top-actions">
+      <a class="btn btn-ghost btn-sm nav-btn nav-activity" href="activity.html">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+        <span>Activity</span>
+      </a>
+      <div class="account" id="account">
+        <button type="button" class="partner-chip" id="accountBtn" aria-haspopup="true" aria-expanded="false" aria-controls="accountMenu">
+          <span class="partner-dot">✓</span>
+          <span class="partner-num"><span class="cc-prefix">+91 </span><span id="partnerPhone"></span></span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="account-menu" id="accountMenu" hidden>
+          <p class="am-label">Logged in as</p>
+          <p class="am-phone" id="menuPhone"></p>
+          <a class="am-link" href="activity.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+            Order activity
+          </a>
+          <button type="button" class="am-logout" id="logoutBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>
+            Log out
+          </button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm view-cart" id="cartBtn" aria-label="View cart">
+        <svg class="cart-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>
+        <span class="cart-label">View cart</span>
+        <span class="cart-count" id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="order-main">
+    <section class="order-head">
+      <h1>Today's <span class="grad-text">Daily Deals</span></h1>
+      <a class="act-link" href="activity.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+        Your order activity
+        <svg class="al-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+    </section>
+
+    <div class="product-grid" id="grid" aria-busy="true"></div>
+
+    <div class="state" id="state" hidden>
+      <p class="state-ico" id="stateIco"></p>
+      <h2 id="stateTitle"></h2>
+      <p class="muted" id="stateText"></p>
+      <button type="button" class="btn btn-primary btn-sm" id="retryBtn" hidden>Try again</button>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <img src="logo.png" alt="C-Bazaar" class="footer-logo" />
+    <p>Continental Bazaar · B2B Raw Grocery Trading</p>
+    <p class="muted small">© <span id="year"></span> Continental Bazaar. Daily Deals, Trusted Delivery.</p>
+  </footer>
+
+  <!-- Quantity popup -->
+  <div class="sheet-wrap" id="sheetWrap" aria-hidden="true">
+    <div class="sheet-scrim" id="sheetScrim"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetName">
+      <button type="button" class="sheet-close" id="sheetClose" aria-label="Close">✕</button>
+      <div class="sheet-head">
+        <div class="sheet-img" id="sheetImg"></div>
+        <div>
+          <h2 class="sheet-name" id="sheetName"></h2>
+          <p class="sheet-price"><b id="sheetPrice"></b> <s id="sheetMarket"></s></p>
+        </div>
+      </div>
+      <p class="sheet-label" id="volLabel">Select quantity</p>
+      <div class="vol-tags" id="volTags" role="radiogroup" aria-labelledby="volLabel"></div>
+      <button type="button" class="btn btn-primary btn-block" id="addBtn" disabled>
+        <span class="btn-label">Add to cart</span>
+      </button>
+      <button type="button" class="link-btn sheet-remove" id="removeBtn" hidden>Remove from cart</button>
+    </div>
+  </div>
+
+  <!-- Cart -->
+  <div class="drawer-wrap" id="cartWrap" aria-hidden="true">
+    <div class="drawer-scrim" id="cartScrim"></div>
+    <aside class="drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+      <header class="drawer-head">
+        <h2 id="cartTitle">Your cart</h2>
+        <button type="button" class="sheet-close" id="cartClose" aria-label="Close cart">✕</button>
+      </header>
+
+      <!-- Cart -->
+      <section class="ck-view" data-view="cart">
+        <ul class="cart-list" id="cartList"></ul>
+        <footer class="cart-foot" id="cartFoot">
+          <div class="cf-row"><span>Items</span><b id="cartItems">0</b></div>
+          <div class="cf-row"><span>Delivery</span><b class="cf-free">FREE</b></div>
+          <div class="cf-row cf-save" id="cartSaveRow"><span>You save vs market</span><b id="cartSave"></b></div>
+          <div class="cf-row cf-total"><span>Total</span><b id="cartTotal">₹0</b></div>
+          <button type="button" class="btn btn-primary btn-block ck-main" id="checkoutBtn">
+            <span class="btn-label">Complete order</span>
+            <span class="spinner" aria-hidden="true"></span>
+            <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <p class="msg ck-msg" id="checkoutMsg" role="status" aria-live="polite"></p>
+        </footer>
+      </section>
+
+      <!-- Order sent -->
+      <section class="ck-view" data-view="done" hidden>
+        <div class="ck-body ck-done">
+          <span class="done-ico">✓</span>
+          <h3>Your order is placed</h3>
+          <p>Order ID <b id="doneOrderId"></b></p>
+          <p class="muted" id="doneText"></p>
+          <a class="btn btn-primary btn-block" id="waAgain" href="#" target="_blank" rel="noopener">Open WhatsApp again</a>
+          <a class="btn btn-ghost btn-block" href="activity.html">Track order in Activity</a>
+          <button type="button" class="btn btn-ghost btn-block" id="doneBack">Continue shopping</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="firebase-config.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="order.js"></script>
+</body>
+</html>

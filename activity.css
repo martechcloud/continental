@@ -1,0 +1,82 @@
+/* =========================================================
+   C-Bazaar – Activity page (builds on styles.css + order.css)
+   ========================================================= */
+.act-main { max-width: 1040px; }
+.act-sub { margin: .7rem auto 0; max-width: 520px; }
+
+.act-tools { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 .9rem; }
+.act-count { margin: 0; color: var(--gray); }
+.act-count b { color: var(--ink); font-family: "Space Grotesk", sans-serif; }
+.act-tools .btn { gap: .45rem; }
+.act-tools .btn:disabled { opacity: .6; cursor: progress; }
+
+/* Table */
+.act-card {
+  background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden; animation: popIn .5s var(--ease) both;
+}
+.act-table { width: 100%; border-collapse: collapse; }
+.act-table th {
+  text-align: left; padding: .85rem 1.2rem; background: #F4FAF1; border-bottom: 1px solid var(--line);
+  font-size: .74rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--gray);
+}
+.act-table td { padding: 1.05rem 1.2rem; border-bottom: 1px dashed var(--line); vertical-align: top; font-size: .92rem; }
+.act-table tbody tr:last-child td { border-bottom: 0; }
+.act-table tbody tr { transition: background .2s; }
+.act-table tbody tr:hover { background: rgba(141,198,63,.07); }
+
+.a-id { font: 700 .95rem "Space Grotesk", monospace; color: var(--green); white-space: nowrap; }
+.c-date { color: var(--gray); white-space: nowrap; }
+.a-sum { margin: 0 0 .4rem; font-weight: 700; }
+.a-items { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.a-items li { line-height: 1.4; }
+.a-qty {
+  display: inline-block; margin-left: .2rem; padding: .05rem .45rem; border-radius: 7px;
+  background: rgba(56,163,74,.1); color: var(--green); font: 700 .76rem "Space Grotesk", sans-serif; white-space: nowrap;
+}
+.a-more { margin-top: .35rem; }
+.a-more summary { cursor: pointer; color: var(--green); font-weight: 600; font-size: .84rem; width: fit-content; }
+.a-more .a-items { margin-top: .3rem; }
+
+/* Status pill */
+.status {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .32rem .8rem; border-radius: 999px;
+  font: 600 .8rem "Poppins", sans-serif; white-space: nowrap; background: #EEF1EF; color: #56605A;
+}
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.status.s-placed { background: #FFF5CC; color: #8A6500; }
+.status.s-placed::before { animation: pulseDot 1.6s ease-in-out infinite; }
+.status.s-moving { background: #E3F4E5; color: #23803A; }
+.status.s-cancel { background: #FDECEC; color: #B83232; }
+@keyframes pulseDot { 50% { opacity: .35; } }
+
+/* Loading spinner inside the state box */
+.act-spinner { width: 38px; height: 38px; margin: 0 auto .9rem; border-radius: 50%; border: 4px solid rgba(56,163,74,.18); border-top-color: var(--green); animation: rot .8s linear infinite; }
+.act-spinner[hidden] { display: none; }
+.state .btn { margin-top: .4rem; }
+
+.act-note { text-align: center; margin: 1.2rem 0 0; }
+
+/* Phones: each order becomes a card
+   ┌ Order ID ─────────── Status ┐
+   │ Date                        │
+   │ Items                       │ */
+@media (max-width: 640px) {
+  .act-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .act-table, .act-table tbody { display: block; }
+  .act-table tbody tr {
+    display: grid; grid-template-columns: 1fr auto; grid-template-areas: "id status" "date date" "items items";
+    gap: .2rem .8rem; padding: 1rem 1.1rem; border-bottom: 1px dashed var(--line);
+  }
+  .act-table tbody tr:last-child { border-bottom: 0; }
+  .act-table td { display: block; padding: 0; border: 0; }
+  .c-id { grid-area: id; align-self: center; }
+  .c-status { grid-area: status; }
+  .c-date { grid-area: date; font-size: .82rem; }
+  .c-items { grid-area: items; margin-top: .55rem; padding-top: .6rem !important; border-top: 1px solid rgba(56,163,74,.1) !important; }
+  .status { font-size: .74rem; padding: .28rem .65rem; }
+}
+
+@media (max-width: 380px) {
+  .activity-page .hide-sm { display: none; }
+}
