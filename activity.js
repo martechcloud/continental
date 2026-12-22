@@ -81,30 +81,44 @@
   // All orders of this partner account – by partner ID only, whichever of the
   // partner's numbers is logged in. Starts with the saved partner ID (in parallel
   // with the partner check); asks again if the check finds a different ID.
-  async function fetchOrders() {
-    const gate = firestore();
-    const byId = (id) => window.cbFirebase().then(({ auth, db, fs }) => {
-      const u = auth.currentUser;
-      if (!u || u.phoneNumber !== "+91" + user.phone) return new Promise(() => {}); // gate sends them to the login
-      return fs.getDocs(fs.query(fs.collection(db, ORDERS_COLLECTION), fs.where("partnerId", "==", id), fs.limit(MAX_ORDERS)));
-    });
-    const early = user.partnerId ? byId(String(user.partnerId)) : null;
-    if (early) early.catch(() => {}); // reported below, after the gate
-    const { partner } = await gate;
-    const snap = await (early && String(user.partnerId) === String(partner.id) ? early : byId(String(partner.id)));
-    const docs = new Map(snap.docs.map((doc) => [doc.id, doc]));
-    return [...docs.values()].map((doc) => {
-      const d = doc.data();
-      return {
-        id: doc.id,
-        at: d.createdAt && typeof d.createdAt.toMillis === "function" ? d.createdAt.toMillis() : 0,
-        items: Array.isArray(d.items) ? d.items : [],
-        originalItems: Array.isArray(d.originalItems) ? d.originalItems : null,   // set when C-Bazaar changed quantities
-        billTotal: typeof d.billTotal === "number" ? d.billTotal : null,
-        originalBillTotal: typeof d.originalBillTotal === "number" ? d.originalBillTotal : null,
-        status: d.status,
-        paidAmount: typeof d.paidAmount === "number" ? d.paidAmount : null,
-      };
+  const toRow = (doc) => {
+    const d = doc.data({ serverTimestamps: "estimate" });
+    return {
+      id: doc.id,
+      at: d.createdAt && typeof d.createdAt.toMillis === "function" ? d.createdAt.toMillis() : 0,
+      items: Array.isArray(d.items) ? d.items : [],
+      originalItems: Array.isArray(d.originalItems) ? d.originalItems : null,   // set when C-Bazaar changed quantities
+      billTotal: typeof d.billTotal === "number" ? d.billTotal : null,
+      originalBillTotal: typeof d.originalBillTotal === "number" ? d.originalBillTotal : null,
+      status: d.status,
+      paidAmount: typeof d.paidAmount === "number" ? d.paidAmount : null,
+    };
+  };
+  // LIVE: the partner's orders (by partner ID) stay connected; every change in Firestore
+  // (status, items, payment) shows here straight away. Starts with the partner ID saved on
+  // this device while the login check runs; switches if the check says otherwise.
+  let unsub = null, listeningFor = "";
+  function stopListening() { if (unsub) { unsub(); unsub = null; } listeningFor = ""; }
+  function listen(fs, db, id, onRows, onError) {
+    if (listeningFor === id && unsub) return;
+    stopListening();
+    listeningFor = id;
+    const q = fs.query(fs.collection(db, ORDERS_COLLECTION), fs.where("partnerId", "==", id), fs.limit(MAX_ORDERS));
+    unsub = fs.onSnapshot(q, (snap) => onRows(snap.docs.map(toRow)), onError);
+  }
+  // Resolves with the first list; later changes go to onRows
+  function watchOrders(onRows) {
+    return new Promise((resolve, reject) => {
+      let first = true;
+      const deliver = (rows) => { if (first) { first = false; resolve(rows); } else onRows(rows); };
+      const fail = (err) => { stopListening(); if (first) { first = false; reject(err); } else onRows(null, err); };
+      const gate = firestore();
+      window.cbFirebase().then(({ auth, db, fs }) => {
+        const u = auth.currentUser;
+        if (!u || u.phoneNumber !== "+91" + user.phone) return;              // gate sends them to the login
+        if (user.partnerId) listen(fs, db, String(user.partnerId), deliver, fail);   // early start
+        return gate.then(({ partner }) => listen(fs, db, String(partner.id), deliver, fail));
+      }).catch(fail);
     });
   }
 
@@ -191,29 +205,40 @@
     }).join("");
   }
 
-  /* ---------- Load ---------- */
-  let loading = false, loadedAt = 0;
+  /* ---------- Load (then live) ---------- */
+  let loading = false;
+  function showRows(rows) {
+    const active = rows.filter((r) => !HIDDEN.has(norm(r.status))).sort((a, b) => b.at - a.at);
+    if (!active.length) showState(rows.length ? "done" : "none");
+    else render(active);
+    $("#liveDot").hidden = false;
+  }
+  function errorText(err) {
+    return err instanceof SetupError ? err.message
+      : err && err.code === "failed-precondition" ? "Order activity is being set up. Please try again in a few minutes."
+      : err && err.code === "permission-denied" ? "Order activity isn't available right now. Please try again later."
+      : "";
+  }
   async function load() {
     if (loading) return;
     loading = true;
+    stopListening();
+    $("#liveDot").hidden = true;
     showState("loading");
     const refreshBtn = $("#refreshBtn");
     refreshBtn.disabled = true;
     let timer;
     try {
       const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Timed out loading orders")), LOAD_TIMEOUT_MS); });
-      const rows = await Promise.race([fetchOrders(), timeout]);
-      const active = rows.filter((r) => !HIDDEN.has(norm(r.status))).sort((a, b) => b.at - a.at);
-      loadedAt = Date.now();
-      if (!active.length) showState(rows.length ? "done" : "none");
-      else render(active);
+      const rows = await Promise.race([watchOrders((later, err) => {
+        if (err) { console.error("[C-Bazaar] Live updates stopped:", err); $("#liveDot").hidden = true; showState("error", errorText(err)); return; }
+        showRows(later);
+      }), timeout]);
+      showRows(rows);
     } catch (err) {
       console.error("[C-Bazaar] Could not load orders:", err);
-      showState("error",
-        err instanceof SetupError ? err.message
-        : err && err.code === "failed-precondition" ? "Order activity is being set up. Please try again in a few minutes."
-        : err && err.code === "permission-denied" ? "Order activity isn't available right now. Please try again later."
-        : "");
+      stopListening();
+      showState("error", errorText(err));
     } finally {
       clearTimeout(timer);
       loading = false;
@@ -223,10 +248,7 @@
 
   $("#retryBtn").addEventListener("click", load);
   $("#refreshBtn").addEventListener("click", load);
-  // Coming back to the page (e.g. from WhatsApp) after a while: get the latest status
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && loadedAt && Date.now() - loadedAt > 60000) load();
-  });
+  window.addEventListener("pagehide", stopListening);
 
   load();
 })();

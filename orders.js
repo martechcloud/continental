@@ -58,6 +58,26 @@
     $("#menuPhone").textContent = nameOr(myName, user.phone);
     $("#accountBtn").setAttribute("aria-label", "Account, " + nameOr(myName, user.phone));
   }
+  // Admin: "Partners", "Users" and "Inventory Master" pages in the account menu
+  function addPartnersLink() {
+    const menu = document.getElementById("accountMenu");
+    if (!menu || menu.querySelector('a[href="partners.html"]')) return;
+    const a = document.createElement("a");
+    a.className = "am-link"; a.href = "partners.html";
+    a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.2 2.5-5.3 5.5-5.3s5.5 2.1 5.5 5.3M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.6c1.8.6 3 2.4 3 4.9"/></svg> Partners ';
+    const links = menu.querySelectorAll(".am-link");
+    const after = links[0];
+    if (after) after.after(a); else menu.querySelector(".am-logout").before(a);
+    const u = document.createElement("a");
+    u.className = "am-link"; u.href = "users.html";
+    u.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-4 3.1-6.5 7-6.5s7 2.5 7 6.5M18.5 4.5l1 1 2-2"/></svg> Users ';
+    a.after(u);
+    const inv = document.createElement("a");
+    inv.className = "am-link"; inv.href = "inventory.html";
+    inv.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg> Inventory Master ';
+    u.after(inv);
+  }
+  if (ADMIN) addPartnersLink();
   $("#menuRole").textContent = ROLE.toLowerCase();
   $("#staffTag").textContent = ROLE;
   showName();
@@ -73,8 +93,10 @@
 
   /* ---------- Toast ---------- */
   const toastEl = $("#toast"); let toastT;
-  function toast(text, action) {
+  function toast(text, action, warn) {
     toastEl.textContent = text;
+    toastEl.classList.toggle("warn", !!warn);
+    if (warn) { const w = document.createElement("span"); w.className = "toast-warn"; w.textContent = warn; toastEl.append(w); }
     toastEl.classList.toggle("has-action", !!action);
     if (action) {
       const a = document.createElement("a");
@@ -85,7 +107,7 @@
       toastEl.append(" ", a);
     }
     toastEl.classList.add("show"); clearTimeout(toastT);
-    toastT = setTimeout(() => toastEl.classList.remove("show"), action ? 9000 : 2600);
+    toastT = setTimeout(() => toastEl.classList.remove("show"), action || warn ? 9000 : 2600);
   }
 
   /* ---------- Firestore ---------- */
@@ -102,34 +124,46 @@
   function startOfYesterday() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 1); return d; }
 
   let partners = new Map();   // partner ID → { tradeName, name, phones }
-  async function fetchAll() {
-    const { db, fs } = await firestore();
-    const col = fs.collection(db, ORDERS);
-    if (ADMIN) {   // every order, newest first (single-field order: no extra index needed)
-      const [snap, pSnap] = await Promise.all([
-        fs.getDocs(fs.query(col, fs.orderBy("createdAt", "desc"), fs.limit(MAX_ADMIN))),
-        fs.getDocs(fs.collection(db, "partners")),
-      ]);
-      setPartners(pSnap);
-      return { ...group(snap.docs.map(row).sort((a, b) => b.at - a.at)), capped: snap.docs.length >= MAX_ADMIN };
-    }
-    const [placed, delivered, partnerSnap] = await Promise.all([
-      fs.getDocs(fs.query(col, fs.where("status", "==", PLACED), fs.limit(MAX_ORDERS))),
-      // one field only (no extra Firestore index needed); status is checked below
-      fs.getDocs(fs.query(col, fs.where("deliveredAt", ">=", fs.Timestamp.fromDate(startOfYesterday())), fs.limit(MAX_ORDERS))),
-      fs.getDocs(fs.collection(db, "partners")),
-    ]);
-    setPartners(partnerSnap);
-    return {
-      placed: placed.docs.map(row).sort((a, b) => b.at - a.at),
-      delivered: delivered.docs.map(row).filter((r) => norm(r.status) === DELIVERED).sort((a, b) => b.deliveredAt - a.deliveredAt),
-    };
+  /* LIVE: the order lists stay connected to Firestore; any change (new order, status,
+     items, payment – by anyone) shows here by itself.
+     Admin: every order, newest first. Staff: all "order placed" + delivered since yesterday. */
+  let unsubs = [], watchDay = 0;
+  function stopWatching() { unsubs.forEach((u) => { try { u(); } catch {} }); unsubs = []; }
+  // Resolves with the first data; later changes go to onData(data) (or onData(null, err))
+  function watchAll(onData) {
+    return new Promise((resolve, reject) => {
+      let first = true;
+      const deliver = (d) => { if (first) { first = false; resolve(d); } else onData(d); };
+      const fail = (err) => { stopWatching(); if (first) { first = false; reject(err); } else onData(null, err); };
+      (async () => {
+        const { db, fs } = await firestore();
+        const col = fs.collection(db, ORDERS);
+        setPartners(await fs.getDocs(fs.collection(db, "partners")));
+        stopWatching();
+        if (ADMIN) {   // every order, newest first (single-field order: no extra index needed)
+          unsubs.push(fs.onSnapshot(fs.query(col, fs.orderBy("createdAt", "desc"), fs.limit(MAX_ADMIN)), (snap) => {
+            deliver({ ...group(snap.docs.map(row).sort((a, b) => b.at - a.at)), capped: snap.docs.length >= MAX_ADMIN });
+          }, fail));
+          return;
+        }
+        let placed = null, delivered = null;
+        const both = () => { if (placed && delivered) deliver({ placed, delivered }); };
+        watchDay = startOfYesterday().getTime();
+        unsubs.push(fs.onSnapshot(fs.query(col, fs.where("status", "==", PLACED), fs.limit(MAX_ORDERS)), (snap) => {
+          placed = snap.docs.map(row).sort((a, b) => b.at - a.at); both();
+        }, fail));
+        // one field only (no extra Firestore index needed); status is checked here
+        unsubs.push(fs.onSnapshot(fs.query(col, fs.where("deliveredAt", ">=", fs.Timestamp.fromDate(startOfYesterday())), fs.limit(MAX_ORDERS)), (snap) => {
+          delivered = snap.docs.map(row).filter((r) => norm(r.status) === DELIVERED).sort((a, b) => b.deliveredAt - a.deliveredAt); both();
+        }, fail));
+      })().catch(fail);
+    });
   }
   function setPartners(snap) {
     partners = new Map(snap.docs.map((d) => { const x = d.data(); return [d.id, { tradeName: x.tradeName || "", name: x.name || "", phones: Array.isArray(x.phones) ? x.phones.map(String) : [] }]; }));
   }
   function row(doc) {
-      const d = doc.data();
+      const d = doc.data({ serverTimestamps: "estimate" });
       return {
         id: doc.id, partnerId: d.partnerId || "", partnerPhone: d.partnerPhone || "",
         at: msOf(d.createdAt), deliveredAt: msOf(d.deliveredAt), deliveredBy: d.deliveredBy || "", deliveredByName: d.deliveredByName || "",
@@ -138,6 +172,8 @@
         status: d.status, source: d.source || "",
         originalItems: Array.isArray(d.originalItems) ? d.originalItems : null,
         originalBillTotal: typeof d.originalBillTotal === "number" ? d.originalBillTotal : null,
+        stockDeducted: d.stockDeducted && typeof d.stockDeducted === "object" ? d.stockDeducted : null,
+        stockSkipped: Array.isArray(d.stockSkipped) ? d.stockSkipped.map(String) : [],
         editedBy: d.editedBy || "", editedByName: d.editedByName || "", editedAt: msOf(d.editedAt),
         statusBy: d.statusBy || "", statusByName: d.statusByName || "", statusAt: msOf(d.statusAt),
         paidAmount: typeof d.paidAmount === "number" ? d.paidAmount : null, paymentMode: d.paymentMode || "",
@@ -426,14 +462,34 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Zm5.2 12.6c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7a11.8 11.8 0 0 1-4.6-4c-.3-.5-1.1-1.6-1.1-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.4 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.1.1.6-.1 1.1Z"/></svg>
         Send WhatsApp update</a>` : "";
   }
+  // Items can be changed only while an order is "Order placed" (staff and admin).
+  // After delivery they're locked; only an admin can move an order from
+  // "Order delivered" back to "Order placed" to correct them.
+  const canReopen = (k) => k === PLACED || k === DELIVERED;
+  // Admin status flow: Order placed → Order delivered → Payment pending → Partial payment →
+  // Order completed. Only step back allowed: Order delivered → Order placed.
+  // Same status again only to fix the paid amount (partial) or cash / online (completed).
+  const RANK = { [PLACED]: 0, [DELIVERED]: 1, [PENDING]: 2, [PARTIAL]: 3, [COMPLETED]: 4 };
+  function canMove(cur, next) {
+    if (!(next in RANK)) return false;
+    if (next === cur) return next === PARTIAL || next === COMPLETED;
+    if (!(cur in RANK)) return true;                       // old / unknown status: any
+    if (cur === DELIVERED && next === PLACED) return true;  // reopen to correct items
+    if (cur === PLACED) return next === DELIVERED;          // deliver first
+    return RANK[next] > RANK[cur];
+  }
   function actionsHtml(r) {
     const id = esc(r.id), k = norm(r.status);
     if (ADMIN) {
       const opts = (STATUSES.includes(k) ? "" : `<option value="" selected disabled>${esc(String(r.status || "—"))}</option>`)
-        + STATUSES.map((s) => `<option value="${s}"${s === k ? " selected" : ""}>${STATUS_LABEL[s]}</option>`).join("");
+        + STATUSES.map((s) => `<option value="${s}"${s === k ? " selected" : ""}${s !== k && !canMove(k, s) ? " disabled" : ""}>${STATUS_LABEL[s]}${s === PLACED && k === DELIVERED ? " (to edit items)" : ""}</option>`).join("");
       const paid = k === PARTIAL && r.paidAmount != null ? r.paidAmount : "";
-      return `<span class="row-actions">${waBtn(r)}<button type="button" class="edit-btn" data-edit="${id}">✎ Edit items</button></span>
-           <div class="st-box" data-st-box="${id}">
+      const edit = k === PLACED ? `<button type="button" class="edit-btn" data-edit="${id}">✎ Edit items</button>` : "";
+      const lockNote = k === DELIVERED ? `<p class="st-lock">🔒 Items locked after delivery. To correct them, move the order back to <b>Order placed</b>.</p>`
+        : k === COMPLETED ? `<p class="st-lock">🔒 Completed – the order is closed. Only the payment mode can be corrected.</p>`
+        : k in RANK && k !== PLACED ? `<p class="st-lock">🔒 Items locked after delivery. The status can only move forward.</p>` : "";
+      return `${waBtn(r) || edit ? `<span class="row-actions">${waBtn(r)}${edit}</span>` : ""}
+           <div class="st-box" data-st-box="${id}">${lockNote}
              <label class="st-label" for="st-${id}">Change status</label>
              <div class="st-row">
                <select class="st-select" id="st-${id}" data-st="${id}" data-tone="${STATUS_CLASS[k] || ""}">${opts}</select>
@@ -491,7 +547,7 @@
             ${itemsHtml(r)}
             ${r.editedBy ? `<span class="a-edited">✎ Edited by ${esc(nameOr(r.editedByName, r.editedBy))}${r.editedAt ? " · " + esc(dateText(r.editedAt)) : ""}</span>` : ""}
           </td>
-          <td class="c-status">${statusPill(r.status)}<div class="st-info">${payNote(r)}${norm(r.status) === PLACED && !ADMIN ? "" : byLine(r)}</div><div class="st-acts">${actionsHtml(r)}</div></td>
+          <td class="c-status">${statusPill(r.status)}<div class="st-info">${payNote(r)}${norm(r.status) === PLACED && !ADMIN ? "" : byLine(r)}${stockNote(r)}</div><div class="st-acts">${actionsHtml(r)}</div></td>
         </tr>`;
     }).join("");
     if (ADMIN) rowsEl.querySelectorAll(".st-box").forEach(readBox);
@@ -505,7 +561,7 @@
     const sel = $(".st-select", box), next = sel.value, cur = r ? norm(r.status) : "";
     const amtIn = $('[data-extra="partial"] input', box), due = $(".st-due", box);
     const mode = (box.querySelector('[data-extra="mode"] input:checked') || {}).value || "";
-    const out = { r, next, valid: !!r && STATUSES.includes(next), changed: next !== cur, amount: null, mode: "" };
+    const out = { r, next, valid: !!r && STATUSES.includes(next) && canMove(cur, next), changed: next !== cur, amount: null, mode: "" };
     $('[data-extra="partial"]', box).hidden = next !== PARTIAL;
     $('[data-extra="mode"]', box).hidden = next !== COMPLETED;
     sel.dataset.tone = STATUS_CLASS[next] || "";
@@ -536,12 +592,21 @@
     const controls = [...box.querySelectorAll("select, input, button")];
     controls.forEach((c) => (c.disabled = true)); b.textContent = "Saving…";
     try {
-      const { db, fs } = await firestore();
-      const upd = { status: next, statusAt: fs.serverTimestamp(), statusBy: user.phone, statusByName: myName };
-      if (next === DELIVERED) Object.assign(upd, { deliveredAt: fs.serverTimestamp(), deliveredBy: user.phone, deliveredByName: myName });
-      if (next === PARTIAL) upd.paidAmount = amount;
-      if (next === COMPLETED) upd.paymentMode = mode;
-      await fs.updateDoc(fs.doc(db, ORDERS, id), upd);
+      const fields = (fs) => {
+        const upd = { status: next, statusAt: fs.serverTimestamp(), statusBy: user.phone, statusByName: myName };
+        if (next === DELIVERED) Object.assign(upd, { deliveredAt: fs.serverTimestamp(), deliveredBy: user.phone, deliveredByName: myName });
+        if (next === PARTIAL) upd.paidAmount = amount;
+        if (next === COMPLETED) upd.paymentMode = mode;
+        return upd;
+      };
+      let res = null;
+      if (next === DELIVERED && norm(r.status) === PLACED) {
+        res = await deliverWithStock(id, fields);   // + stock
+        Object.assign(r, { stockSkipped: res.upd.stockSkipped || [] }, res.upd.stockDeducted ? { stockDeducted: res.upd.stockDeducted } : {});
+      } else {
+        const { db, fs } = await firestore();
+        await fs.updateDoc(fs.doc(db, ORDERS, id), fields(fs));
+      }
       const now = Date.now();
       Object.assign(r, { status: next, statusAt: now, statusBy: user.phone, statusByName: myName },
         next === DELIVERED ? { deliveredAt: now, deliveredBy: user.phone, deliveredByName: myName } : {},
@@ -549,7 +614,8 @@
       data = { ...group(data.all), capped: data.capped };
       render();
       const url = hasWa(r) ? waUrl(r) : "";
-      toast(`${id} → ${STATUS_LABEL[next]}${next === PARTIAL ? " · pending " + inr(round2(r.billTotal - amount)) : next === COMPLETED ? " · " + MODES[mode] : ""}`, url ? { label: "Send WhatsApp update", href: url } : null);
+      if (next === PLACED) { toast(`${id} moved back to Order placed – you can edit the items now`); return; }
+      toast(`${id} → ${STATUS_LABEL[next]}${next === PARTIAL ? " · pending " + inr(round2(r.billTotal - amount)) : next === COMPLETED ? " · " + MODES[mode] : ""}`, url ? { label: "Send WhatsApp update", href: url } : null, stockWarn(res));
     } catch (err) {
       console.error("[C-Bazaar] Could not update order:", err);
       controls.forEach((c) => (c.disabled = false)); b.textContent = "Update"; readBox(box);
@@ -559,6 +625,103 @@
       } else toast("Couldn't save. Please check your internet connection and try again.");
     }
   });
+
+  /* ---------- Stock: reduced when an order is delivered ----------
+     All stock numbers live in ONE document, inventory/stock { stock: { SKU: qty } }, in each
+     product's unit (Gram, Kilo Gram, Liter, Unit…). Delivering an order (Placed → Delivered,
+     by staff or admin) saves the order AND the stock in one step (a transaction): both or
+     neither. The order remembers what it took (stockDeducted). After a correction
+     (Delivered → Placed → edit → Delivered) only the DIFFERENCE is applied, so stock always
+     matches the latest items. Stock may go below zero (shown in red, never blocks delivery).
+     Items that can't be converted to the product's unit are skipped and listed. */
+  const INVENTORY = ["inventory", "stock"];
+  const round3 = (n) => Math.round(n * 1000) / 1000;
+  function unitInfo(unit) {
+    const u = String(unit || "").toLowerCase().replace(/[\s.]/g, "");
+    if (/^(g|gm|gms|gram|grams|gramme)$/.test(u)) return { base: "g", factor: 1 };
+    if (/^(kg|kgs|kilo|kilos|kilogram|kilograms)$/.test(u)) return { base: "g", factor: 1000 };
+    if (/^(ml|millilitre|milliliter|millilitres|milliliters)$/.test(u)) return { base: "ml", factor: 1 };
+    if (/^(l|ltr|ltrs|litre|liter|litres|liters)$/.test(u)) return { base: "ml", factor: 1000 };
+    return { base: "count", factor: 1 };
+  }
+  // How much of a product's stock (in its unit) one order line uses; null = can't be worked out
+  function soldQty(p, volume) {
+    const v = String(volume ?? "").trim().toLowerCase().replace(/\s+/g, "");
+    if (/^\d+(\.\d+)?$/.test(v)) {                // "3" = 3 packs × pack quantity
+      const n = parseFloat(v);
+      if (!n) return 0;                              // 0 · Not available
+      const q = Number(p.quantity);
+      return q > 0 ? round3(n * q) : unitInfo(p.unit).base === "count" ? n : null;
+    }
+    const a = amount(v), u = unitInfo(p.unit);       // "300g" → in Gram / Kilo Gram…
+    if (!a || u.base !== a.base) return null;
+    return round3(a.value / u.factor);
+  }
+  // { deducted: { SKU: qty }, skipped: ["name", …] } for a list of order items
+  function stockFor(items, products) {
+    const deducted = {}, skipped = [];
+    (Array.isArray(items) ? items : []).forEach((it) => {
+      const p = it && it.sku ? products.get(String(it.sku)) : null;
+      const q = p ? soldQty(p, it.volume) : null;
+      if (q == null) { if (String(it && it.volume).trim() !== "0") skipped.push(String((it && it.name) || (it && it.sku) || "item")); return; }
+      if (q) deducted[it.sku] = round3((deducted[it.sku] || 0) + q);
+    });
+    return { deducted, skipped: [...new Set(skipped)] };
+  }
+  // Placed → Delivered together with the stock. statusFields(fs) = the order's status fields.
+  async function deliverWithStock(id, statusFields) {
+    const { db, fs } = await firestore();
+    const pSnap = await fs.getDocs(fs.collection(db, "products"));   // unit + pack quantity (hidden ones too)
+    const products = new Map(pSnap.docs.map((d) => [d.id, d.data()]));
+    const orderRef = fs.doc(db, ORDERS, id), invRef = fs.doc(db, ...INVENTORY);
+    return fs.runTransaction(db, async (tx) => {
+      const oSnap = await tx.get(orderRef);
+      if (!oSnap.exists() || norm(oSnap.data().status) !== PLACED) throw Object.assign(new Error("Order already changed"), { code: "permission-denied" });
+      const invSnap = await tx.get(invRef);
+      const o = oSnap.data();
+      const upd = { ...statusFields(fs) };
+      const res = { upd, below: [], noInventory: false };
+      if (!invSnap.exists()) {                       // Inventory Master never opened: stock not set up yet
+        upd.stockSkipped = ["all items – inventory not set up"];
+        res.noInventory = true;
+        tx.update(orderRef, upd);
+        return res;
+      }
+      const { deducted, skipped } = stockFor(o.items, products);
+      const prev = o.stockDeducted && typeof o.stockDeducted === "object" ? o.stockDeducted : {};
+      const moves = {};
+      new Set([...Object.keys(prev), ...Object.keys(deducted)]).forEach((sku) => {
+        const m = round3((deducted[sku] || 0) - (Number(prev[sku]) || 0));
+        if (m) moves[sku] = m;
+      });
+      Object.assign(upd, { stockDeducted: deducted, stockMoves: moves, stockSkipped: skipped });
+      tx.update(orderRef, upd);
+      if (Object.keys(moves).length) {
+        const cur = (invSnap.data() || {}).stock || {};
+        const next = { ...cur };
+        for (const sku of Object.keys(moves)) {
+          next[sku] = round3((Number(cur[sku]) || 0) - moves[sku]);
+          if (next[sku] < 0) { const p = products.get(sku) || {}; res.below.push(`${p.name || sku} (${next[sku].toLocaleString("en-IN")} ${p.unit || ""})`.replace(/ \)$/, ")")); }
+        }
+        tx.update(invRef, { stock: next, lastOrder: id, updatedAt: fs.serverTimestamp(), updatedBy: user.phone, updatedByName: myName });
+      }
+      return res;
+    });
+  }
+  // Red line under the toast: below zero / not counted
+  function stockWarn(res) {
+    if (!res) return "";
+    if (res.noInventory) return "⚠ Stock not reduced: open Inventory Master once (admin) to set it up.";
+    const w = [];
+    if (res.below.length) w.push("⚠ Below zero – recount: " + res.below.join(", "));
+    if (res.upd.stockSkipped && res.upd.stockSkipped.length) w.push("⚠ Stock not reduced for: " + res.upd.stockSkipped.join(", "));
+    return w.join(" · ");
+  }
+  // On the order row (staff + admin): items whose stock wasn't reduced
+  function stockNote(r) {
+    return r.stockSkipped && r.stockSkipped.length && norm(r.status) !== PLACED
+      ? `<span class="a-stock">⚠ Stock not reduced for: ${esc(r.stockSkipped.join(", "))}</span>` : "";
+  }
 
   /* ---------- Mark delivered (tap, then tap again to confirm) ---------- */
   let armed = null, armT = null;
@@ -583,16 +746,16 @@
     const id = b.dataset.id;
     b.disabled = true; b.textContent = "Saving…";
     try {
-      const { db, fs } = await firestore();
-      await fs.updateDoc(fs.doc(db, ORDERS, id), { status: DELIVERED, deliveredAt: fs.serverTimestamp(), deliveredBy: user.phone, deliveredByName: myName });
+      const res = await deliverWithStock(id, (fs) => ({ status: DELIVERED, deliveredAt: fs.serverTimestamp(), deliveredBy: user.phone, deliveredByName: myName }));
       const i = data.placed.findIndex((r) => r.id === id);
       if (i >= 0) {
         const [r] = data.placed.splice(i, 1);
-        data.delivered.unshift({ ...r, status: DELIVERED, deliveredAt: Date.now(), deliveredBy: user.phone, deliveredByName: myName });
+        data.delivered.unshift({ ...r, status: DELIVERED, deliveredAt: Date.now(), deliveredBy: user.phone, deliveredByName: myName,
+          stockDeducted: res.upd.stockDeducted || r.stockDeducted, stockSkipped: res.upd.stockSkipped || [] });
       }
       render();
       const done = findRow(id), url = done && waUrl(done);
-      toast(`${id} marked as delivered`, url ? { label: "Send WhatsApp update", href: url } : null);
+      toast(`${id} marked as delivered`, url ? { label: "Send WhatsApp update", href: url } : null, stockWarn(res));
     } catch (err) {
       console.error("[C-Bazaar] Could not update order:", err);
       b.disabled = false; b.textContent = "✓ Mark delivered";
@@ -633,7 +796,7 @@
 
   async function openEditor(id, opener) {
     const order = findRow(id);
-    if (!order || (!ADMIN && norm(order.status) !== PLACED)) return;
+    if (!order || norm(order.status) !== PLACED) return;   // items: only while "Order placed"
     const p = partnerOf(order);
     $("#edSub").textContent = order.id + " · " + (p.tradeName || p.name || "Partner");
     ed = { order, lines: [], opener, loading: true };
@@ -809,26 +972,56 @@
 
   /* ---------- Load ---------- */
   let loading = false, loadedAt = 0;
+  // Someone is in the middle of something on this page: hold live updates until they're done
+  function busy() {
+    if (!edWrap.hidden || armed) return true;
+    if ([...rowsEl.querySelectorAll(".st-save, .mark-btn")].some((b) => /Saving/.test(b.textContent))) return true;
+    if ([...rowsEl.querySelectorAll(".st-save")].some((b) => !b.disabled)) return true;          // status chosen, not saved yet
+    const a = document.activeElement;
+    return !!(a && rowsEl.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));         // typing an amount
+  }
+  let pending = null;
+  function applyLive(next) {
+    if (busy()) { pending = next; return; }
+    pending = null;
+    data = next;
+    if (ADMIN) fillFilters();
+    render();
+  }
+  setInterval(() => {
+    if (pending && !busy()) applyLive(pending);
+    // staff: after midnight, "today & yesterday" moves on a day
+    if (!ADMIN && watchDay && startOfYesterday().getTime() !== watchDay && !loading && !busy()) load();
+  }, 1500);
+  function errorText(err) {
+    return err instanceof SetupError ? err.message
+      : err && err.code === "permission-denied" ? "Staff access isn't set up yet. Please publish the latest database rules."
+      : err && err.code === "failed-precondition" ? "Order list is being set up. Please try again in a few minutes."
+      : "";
+  }
   async function load() {
     if (loading) return;
     loading = true;
     disarm();
+    stopWatching(); pending = null;
+    $("#liveDot").hidden = true;
     showState("loading");
     $("#refreshBtn").disabled = true;
     let timer;
     try {
       const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Timed out loading orders")), LOAD_TIMEOUT_MS); });
-      data = await Promise.race([fetchAll(), timeout]);
+      data = await Promise.race([watchAll((next, err) => {
+        if (err) { console.error("[C-Bazaar] Live updates stopped:", err); $("#liveDot").hidden = true; toast("Live updates stopped. Tap Refresh."); return; }
+        applyLive(next);
+      }), timeout]);
       loadedAt = Date.now();
       if (ADMIN) fillFilters();
       render();
+      $("#liveDot").hidden = false;
     } catch (err) {
       console.error("[C-Bazaar] Could not load orders:", err);
-      showState("error",
-        err instanceof SetupError ? err.message
-        : err && err.code === "permission-denied" ? "Staff access isn't set up yet. Please publish the latest database rules."
-        : err && err.code === "failed-precondition" ? "Order list is being set up. Please try again in a few minutes."
-        : "");
+      stopWatching();
+      showState("error", errorText(err));
     } finally {
       clearTimeout(timer);
       loading = false;
@@ -837,8 +1030,6 @@
   }
   $("#retryBtn").addEventListener("click", load);
   $("#refreshBtn").addEventListener("click", load);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && loadedAt && Date.now() - loadedAt > 60000) load();
-  });
+  window.addEventListener("pagehide", stopWatching);
   load();
 })();

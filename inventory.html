@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#38A34A" />
+  <meta name="robots" content="noindex" />
+  <title>Inventory Master | C-Bazaar</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="dns-prefetch" href="https://securetoken.googleapis.com" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="order.css" />
+  <link rel="stylesheet" href="activity.css" />
+  <link rel="stylesheet" href="orders.css" />
+  <link rel="stylesheet" href="partners.css" />
+</head>
+<body class="order-page activity-page orders-page partners-page inventory-page">
+
+  <div class="bg" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <div class="grid"></div>
+  </div>
+
+  <header class="topbar">
+    <a href="index.html" class="brand"><img src="logo-web.png" width="615" height="144" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
+    <div class="top-actions">
+      <a class="icon-btn" href="orders.html" aria-label="Partner orders" title="Partner orders">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+      </a>
+      <div class="account" id="account">
+        <button type="button" class="icon-btn" id="accountBtn" aria-label="Account" title="Account" aria-haspopup="true" aria-expanded="false" aria-controls="accountMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg>
+        </button>
+        <div class="account-menu" id="accountMenu" hidden>
+          <p class="am-label">Logged in as admin</p>
+          <p class="am-phone" id="menuPhone"></p>
+          <a class="am-link" href="orders.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+            Partner orders
+          </a>
+          <a class="am-link" href="partners.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.2 2.5-5.3 5.5-5.3s5.5 2.1 5.5 5.3M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.6c1.8.6 3 2.4 3 4.9"/></svg>
+            Partners
+          </a>
+          <a class="am-link" href="users.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-4 3.1-6.5 7-6.5s7 2.5 7 6.5M18.5 4.5l1 1 2-2"/></svg>
+            Users
+          </a>
+          <a class="am-link is-current" href="inventory.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>
+            Inventory Master
+          </a>
+          <a class="am-link" href="order.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9.5 20v-5.5h5V20"/></svg>
+            Daily Deals
+          </a>
+          <button type="button" class="am-logout" id="logoutBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>
+            Log out
+          </button>
+        </div>
+      </div>
+      <a class="btn btn-primary btn-sm nav-btn" href="order.html">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9.5 20v-5.5h5V20"/></svg>
+        <span><span class="hide-sm">Daily </span>Deals</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="order-main act-main">
+    <section class="order-head">
+      <h1>Inventory <span class="grad-text">Master</span></h1>
+      <p class="staff-tag">Admin</p>
+    </section>
+
+    <div class="pt-bar inv-bar" id="ptBar" hidden>
+      <label class="pt-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.3-4.3"/></svg>
+        <input type="search" id="ptSearch" placeholder="Search product name or SKU" aria-label="Search products" autocomplete="off" />
+      </label>
+      <div class="ord-tabs pt-tabs inv-tabs" role="tablist" aria-label="Show products">
+        <button type="button" role="tab" class="ord-tab" data-show="all" aria-selected="true">All <b id="cAll">–</b></button>
+        <button type="button" role="tab" class="ord-tab" data-show="active" aria-selected="false">Active <b id="cActive">–</b></button>
+        <button type="button" role="tab" class="ord-tab" data-show="inactive" aria-selected="false">Hidden <b id="cInactive">–</b></button>
+        <button type="button" role="tab" class="ord-tab" data-show="nostock" aria-selected="false"><span class="t-full">No stock / not set</span><span class="t-short" aria-hidden="true">No stock</span> <b id="cNoStock">–</b></button>
+      </div>
+    </div>
+
+    <p class="act-count" id="ptCount" hidden></p>
+    <ul class="pt-list inv-list" id="ptList" hidden></ul>
+
+    <div class="state" id="state" aria-live="polite">
+      <div class="act-spinner" id="stateSpin" aria-hidden="true"></div>
+      <p class="state-ico" id="stateIco" hidden></p>
+      <h2 id="stateTitle">Loading products…</h2>
+      <p class="muted" id="stateText"></p>
+      <button type="button" class="btn btn-primary btn-sm" id="retryBtn" hidden>Try again</button>
+    </div>
+
+    <p class="muted small act-note">Changes show on the Daily Deals page straight away. <b>Hidden</b> products don't show to partners. Prices for weight tags (e.g. 300g) are worked out from the pack size at the end of the name (e.g. "… - 100g"). The SKU and the picture can't be changed here.</p>
+  </main>
+
+  <!-- Edit a product -->
+  <div class="ed-wrap" id="pfWrap" hidden>
+    <div class="ed-scrim" data-close></div>
+    <section class="ed-box" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
+      <header class="ed-head">
+        <div>
+          <h2 id="pfTitle">Edit product</h2>
+          <p class="muted" id="pfSub"></p>
+        </div>
+        <button type="button" class="ed-x" data-close aria-label="Close">×</button>
+      </header>
+      <form class="ed-scroll pf-form" id="pfForm" novalidate>
+        <div class="inv-stockbox">
+          <label class="pf-field" for="pfStock">
+            <span>Quantity in stock <i aria-hidden="true">*</i> <small class="inv-unit" id="pfStockUnit"></small></span>
+            <input id="pfStock" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="e.g. 250" />
+            <small class="pf-err" data-err="stock"></small>
+          </label>
+        </div>
+        <label class="pf-field" for="pfName">
+          <span>Product name <i aria-hidden="true">*</i></span>
+          <input id="pfName" autocomplete="off" maxlength="120" />
+          <small class="pf-hint">End with the pack size, e.g. "Basmati Rice - 1kg" – weight tags are priced from it.</small>
+          <small class="pf-err" data-err="name"></small>
+        </label>
+        <div class="pf-row inv-row2">
+          <label class="pf-field" for="pfPrice">
+            <span>C-Bazaar price (₹) <i aria-hidden="true">*</i></span>
+            <input id="pfPrice" inputmode="decimal" autocomplete="off" maxlength="10" />
+            <small class="pf-err" data-err="price"></small>
+          </label>
+          <label class="pf-field" for="pfMarket">
+            <span>Competitor price (₹)</span>
+            <input id="pfMarket" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="0 = not shown" />
+            <small class="pf-err" data-err="competitorPrice"></small>
+          </label>
+        </div>
+        <div class="pf-row inv-row2">
+          <label class="pf-field" for="pfQty">
+            <span>Pack quantity</span>
+            <input id="pfQty" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="e.g. 100" />
+            <small class="pf-err" data-err="quantity"></small>
+          </label>
+          <label class="pf-field" for="pfUnit">
+            <span>Unit</span>
+            <input id="pfUnit" list="unitList" autocomplete="off" maxlength="20" placeholder="e.g. Gram" />
+            <datalist id="unitList"></datalist>
+          </label>
+        </div>
+        <label class="pf-field" for="pfVolumes">
+          <span>Volume tags <i aria-hidden="true">*</i> <small>(comma separated)</small></span>
+          <input id="pfVolumes" autocomplete="off" maxlength="300" placeholder="e.g. 100g, 200g, 1kg  or  1, 2, 5" />
+          <div class="inv-tags" id="pfTagPreview" aria-hidden="true"></div>
+          <small class="pf-err" data-err="volumes"></small>
+        </label>
+        <div class="pf-row inv-row2">
+          <label class="pf-field" for="pfSort">
+            <span>Sort order</span>
+            <input id="pfSort" inputmode="numeric" autocomplete="off" maxlength="6" />
+            <small class="pf-err" data-err="sortOrder"></small>
+          </label>
+          <div class="pf-field pf-active">
+            <span>On Daily Deals</span>
+            <label class="pf-switch">
+              <input type="checkbox" id="pfActive" checked />
+              <span class="pf-track" aria-hidden="true"></span>
+              <b id="pfActiveText">Shown</b>
+            </label>
+          </div>
+        </div>
+        <button type="submit" hidden></button>
+      </form>
+      <footer class="ed-foot">
+        <p class="msg" id="pfMsg" role="status" aria-live="polite"></p>
+        <div class="ed-actions">
+          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+          <button type="button" class="btn btn-primary" id="pfSave">Save changes</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="firebase-config.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="inventory.js"></script>
+</body>
+</html>

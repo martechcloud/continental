@@ -5,10 +5,12 @@
      Loads only Firebase Login (small) and waits until the saved login
      (if any) is restored. Used by the home page.
 
-   window.cbFirebase()  → { app, auth, authMod, db, fs }
-     Login + database. The database uses Firestore Lite: a small, fast
-     version that reads/writes with plain web requests (no live updates
-     needed on this site).
+   window.cbFirebase()  → { app, auth, authMod, db, fs, live }
+     Login + database. Most pages use Firestore Lite: a small, fast version that
+     reads/writes with plain web requests. Pages that need LIVE updates (Daily Deals,
+     Activity, Partner orders) mark the script tag with data-live:
+       <script src="firebase-init.js" data-live></script>
+     and get the full Firestore library instead (same functions + onSnapshot).
 
    window.cbFindPartner(fb) → { id, tradeName, name } or null
      Looks up the logged-in phone number in the "partners" collection
@@ -31,6 +33,8 @@
 (() => {
   "use strict";
   const SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
+  const LIVE = !!(document.currentScript && document.currentScript.hasAttribute("data-live"));
+  const FIRESTORE = LIVE ? "firebase-firestore.js" : "firebase-firestore-lite.js";
   const PARTNER_KEY = "cb_partner";
   const PARTNER_TTL = 12 * 60 * 60 * 1000;
   let core = null, full = null;
@@ -56,8 +60,8 @@
 
   window.cbFirebase = function () {
     // Login and the database library download at the same time
-    return (full ||= Promise.all([window.cbAuth(), import(SDK + "firebase-firestore-lite.js")])
-      .then(([c, fs]) => ({ ...c, db: fs.getFirestore(c.app), fs }))
+    return (full ||= Promise.all([window.cbAuth(), import(SDK + FIRESTORE)])
+      .then(([c, fs]) => ({ ...c, db: fs.getFirestore(c.app), fs, live: LIVE }))
       .catch((e) => { full = null; throw e; }));
   };
 

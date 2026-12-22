@@ -16,7 +16,7 @@
   <link rel="dns-prefetch" href="https://securetoken.googleapis.com" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js" />
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="order.css" />
   <link rel="stylesheet" href="activity.css" />
@@ -99,7 +99,7 @@
     <section class="pay-sum" id="paySum" aria-label="Payment pending summary" hidden></section>
 
     <div class="act-tools" id="actTools" hidden>
-      <p class="act-count" id="actCount"></p>
+      <p class="act-count-wrap"><span class="act-count" id="actCount"></span><span class="live-dot" id="liveDot" title="Updates by itself when anything changes" hidden>Live</span></p>
       <button type="button" class="btn btn-ghost btn-sm" id="refreshBtn">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5"/></svg>
         Refresh
@@ -170,7 +170,7 @@
   </footer>
 
   <script src="firebase-config.js"></script>
-  <script src="firebase-init.js"></script>
+  <script src="firebase-init.js" data-live></script>
   <script src="orders.js"></script>
 </body>
 </html>

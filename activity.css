@@ -132,3 +132,11 @@
   .act-table tbody tr:hover { background: none; }
   .act-table tbody tr:hover td { background: #FBFEF8; }
 }
+
+/* Live updates marker */
+.act-count-wrap { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; margin: 0; }
+.live-dot { display: inline-flex; align-items: center; gap: .35rem; font: 700 .7rem "Poppins", sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #1F7A33; background: rgba(56,163,74,.12); padding: .2rem .55rem; border-radius: 999px; }
+.live-dot[hidden] { display: none; }
+.live-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #38A34A; box-shadow: 0 0 0 0 rgba(56,163,74,.6); animation: livePulse 2s infinite; }
+@keyframes livePulse { 0% { box-shadow: 0 0 0 0 rgba(56,163,74,.55); } 70% { box-shadow: 0 0 0 7px rgba(56,163,74,0); } 100% { box-shadow: 0 0 0 0 rgba(56,163,74,0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot::before { animation: none; } }

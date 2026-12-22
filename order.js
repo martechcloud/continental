@@ -52,6 +52,26 @@
     document.querySelectorAll(".act-link, .am-link").forEach((a) => { const t = actText(a); if (t) t.textContent = " Partner orders "; });
     const track = [...document.querySelectorAll(".ck-done a.btn-ghost")].find((a) => a.getAttribute("href") === "orders.html");
     if (track) track.textContent = "See all partner orders";
+    if (user.role === "admin") addPartnersLink();
+  }
+  // Admin: "Partners", "Users" and "Inventory Master" pages in the account menu
+  function addPartnersLink() {
+    const menu = document.getElementById("accountMenu");
+    if (!menu || menu.querySelector('a[href="partners.html"]')) return;
+    const a = document.createElement("a");
+    a.className = "am-link"; a.href = "partners.html";
+    a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.2 2.5-5.3 5.5-5.3s5.5 2.1 5.5 5.3M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.6c1.8.6 3 2.4 3 4.9"/></svg> Partners ';
+    const links = menu.querySelectorAll(".am-link");
+    const after = links[0];
+    if (after) after.after(a); else menu.querySelector(".am-logout").before(a);
+    const u = document.createElement("a");
+    u.className = "am-link"; u.href = "users.html";
+    u.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-4 3.1-6.5 7-6.5s7 2.5 7 6.5M18.5 4.5l1 1 2-2"/></svg> Users ';
+    a.after(u);
+    const inv = document.createElement("a");
+    inv.className = "am-link"; inv.href = "inventory.html";
+    inv.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg> Inventory Master ';
+    u.after(inv);
   }
   // Account menu: customer name (partner) / staff name; the number if no name is filled in
   function showName(name) {
@@ -156,23 +176,34 @@
 
   // Products are fetched at the same time as the partner check (not after it), saving a trip to the server.
   // The page only shows them once the check has passed.
-  async function fetchProducts() {
+  // LIVE: after the first list, the products stay connected to Firestore – a price, tag or
+  // product changed in Inventory Master shows here by itself (onLive gets each new list).
+  const toProduct = (d) => {
+    const x = d.data();
+    // only what the page uses (also keeps the saved copy small)
+    return { id: d.id, name: x.name, price: x.price, competitorPrice: x.competitorPrice, volumes: x.volumes,
+             status: x.status, sortOrder: x.sortOrder, imageUrl: x.imageUrl };
+  };
+  let unsubProducts = null;
+  async function fetchProducts(onLive) {
     const gate = firestore();
     const read = window.cbFirebase().then(({ auth, db, fs }) => {
       const u = auth.currentUser;
       if (!u || u.phoneNumber !== "+91" + user.phone) return new Promise(() => {}); // gate sends them to the login
-      return fs.getDocs(fs.collection(db, COLLECTION));
+      if (!fs.onSnapshot || unsubProducts) return fs.getDocs(fs.collection(db, COLLECTION));
+      return new Promise((resolve, reject) => {
+        let first = true;
+        unsubProducts = fs.onSnapshot(fs.collection(db, COLLECTION), (snap) => {
+          if (first) { first = false; resolve(snap); } else onLive(snap.docs.map(toProduct));
+        }, (err) => { unsubProducts = null; if (first) { first = false; reject(err); } else console.error("[C-Bazaar] Live product updates stopped:", err); });
+      });
     });
     read.catch(() => {}); // reported below, after the gate
     await gate;
     const snap = await read;
-    return snap.docs.map((d) => {
-      const x = d.data();
-      // only what the page uses (also keeps the saved copy small)
-      return { id: d.id, name: x.name, price: x.price, competitorPrice: x.competitorPrice, volumes: x.volumes,
-               status: x.status, sortOrder: x.sortOrder, imageUrl: x.imageUrl };
-    });
+    return snap.docs.map(toProduct);
   }
+  window.addEventListener("pagehide", () => { if (unsubProducts) { unsubProducts(); unsubProducts = null; } });
 
   /* Last product list saved on this device: shown instantly on the next visit,
      then replaced with the latest from Firestore. Orders always use the latest prices. */
@@ -549,11 +580,11 @@
   function orderMessage(o) {
     const when = new Date(o.at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
     const out = [
-      "*New order – C-Bazaar*",
+      STAFF ? "*Order confirmation – C-Bazaar*" : "*New order – C-Bazaar*",   // staff: sent to the customer
       `Order ID: ${o.id}`,
       `Date: ${when}`,
       `Partner: ${o.partner.tradeName || "+91 " + o.partner.phone.replace(/(\d{5})(\d{5})/, "$1 $2")}`,
-      ...(STAFF ? [`Placed by: ${o.placedByName || "+91 " + prettyPhone} (${user.role === "admin" ? "Admin" : "Staff"})`] : []),
+      ...(STAFF ? [`Placed by: ${o.placedByName || "C-Bazaar team"} (C-Bazaar)`] : []),
       "",
       "*Items*",
     ];
@@ -662,7 +693,9 @@
     setPlacing(false);
 
     // 2) Send it on WhatsApp
-    const url = STAFF ? businessLink(WHATSAPP_NUMBER, orderMessage(order))   // staff / admin: WhatsApp Business
+    // Partner ordering → to C-Bazaar (as before). Staff / admin ordering for a customer →
+    // to the CUSTOMER's number, from WhatsApp Business.
+    const url = STAFF ? businessLink("91" + order.partner.phone, orderMessage(order))
       : `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(orderMessage(order))}`;
     const opened = openWhatsApp(url);
 
@@ -678,12 +711,14 @@
     $("#doneTitle").textContent = STAFF ? "Order placed for " + (order.partner.tradeName || order.partner.name || "partner") : "Your order is placed";
     if (STAFF) { partnerSelect.value = ""; }  // next order: choose again
     $("#doneText").innerHTML = opened
-      ? "WhatsApp has opened with your order details. Tap <b>Send</b> in WhatsApp."
-      : "Now tap the button below and press <b>Send</b> in WhatsApp.";
+      ? (STAFF ? "WhatsApp Business has opened with the order details for the customer. Tap <b>Send</b> in WhatsApp."
+               : "WhatsApp has opened with your order details. Tap <b>Send</b> in WhatsApp.")
+      : (STAFF ? "Now tap the button below and press <b>Send</b> to send the order to the customer."
+               : "Now tap the button below and press <b>Send</b> in WhatsApp.");
     const wa = $("#waAgain");
     wa.href = url;
     if (isWebLink(url)) { wa.target = "_blank"; wa.rel = "noopener"; } else { wa.removeAttribute("target"); wa.removeAttribute("rel"); }
-    wa.textContent = opened ? "Open WhatsApp again" : "Send on WhatsApp";
+    wa.textContent = STAFF ? (opened ? "Open WhatsApp again" : "Send to customer on WhatsApp") : opened ? "Open WhatsApp again" : "Send on WhatsApp";
     showView("done");
   }
 
@@ -749,6 +784,21 @@
     if (cartWrap.classList.contains("open") && currentView === "cart") renderCart();
   }
 
+  // A live change from Firestore: redraw, and say so if it touches the cart
+  function liveUpdate(list) {
+    const before = new Map([...products].map(([id, p]) => [id, p]));
+    const inCart = Object.keys(cart);
+    show(list);
+    saveProducts(list);
+    const gone = inCart.filter((id) => before.has(id) && !products.has(id)).map((id) => before.get(id).name);
+    const priced = inCart.filter((id) => before.has(id) && products.has(id) && Number(before.get(id).price) !== Number(products.get(id).price));
+    if (gone.length) toast(`No longer available, removed from your cart: ${gone.join(", ")}`);
+    else if (priced.length) toast("Prices updated for items in your cart");
+    // quantity popup open: product gone → close it; otherwise use the new price
+    if (current && !products.has(current.id)) closeSheet();
+    else if (current) { current = products.get(current.id); updateAddButton(); }
+  }
+
   // Returns true when the latest products are on screen
   function load() {
     return (loadingNow ||= (async () => {
@@ -758,7 +808,7 @@
       try {
         // Don't leave partners staring at loading cards on a weak network
         const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Timed out loading products")), LOAD_TIMEOUT_MS); });
-        const list = await Promise.race([fetchProducts(), timeout]);
+        const list = await Promise.race([fetchProducts(liveUpdate), timeout]);
         fresh = true;
         show(list);
         saveProducts(list);
