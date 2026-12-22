@@ -5,6 +5,9 @@
      Loads only Firebase Login (small) and waits until the saved login
      (if any) is restored. Used by the home page.
 
+   window.cbStorage()   → { storage, st }  Firebase Storage, loaded only when needed
+                          (Inventory Master photo upload).
+
    window.cbFirebase()  → { app, auth, authMod, db, fs, live }
      Login + database. Most pages use Firestore Lite: a small, fast version that
      reads/writes with plain web requests. Pages that need LIVE updates (Daily Deals,
@@ -63,6 +66,13 @@
     return (full ||= Promise.all([window.cbAuth(), import(SDK + FIRESTORE)])
       .then(([c, fs]) => ({ ...c, db: fs.getFirestore(c.app), fs, live: LIVE }))
       .catch((e) => { full = null; throw e; }));
+  };
+
+  let stor = null;
+  window.cbStorage = function () {
+    return (stor ||= Promise.all([window.cbAuth(), import(SDK + "firebase-storage.js")])
+      .then(([c, st]) => ({ storage: st.getStorage(c.app), st }))
+      .catch((e) => { stor = null; throw e; }));
   };
 
   /* ---- Partner found earlier on this device ---- */

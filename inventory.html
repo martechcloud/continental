@@ -93,6 +93,10 @@
         <button type="button" role="tab" class="ord-tab" data-show="inactive" aria-selected="false">Hidden <b id="cInactive">–</b></button>
         <button type="button" role="tab" class="ord-tab" data-show="nostock" aria-selected="false"><span class="t-full">No stock / not set</span><span class="t-short" aria-hidden="true">No stock</span> <b id="cNoStock">–</b></button>
       </div>
+      <button type="button" class="btn btn-primary btn-sm pt-add" id="addBtn">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Add product
+      </button>
     </div>
 
     <p class="act-count" id="ptCount" hidden></p>
@@ -121,6 +125,19 @@
         <button type="button" class="ed-x" data-close aria-label="Close">×</button>
       </header>
       <form class="ed-scroll pf-form" id="pfForm" novalidate>
+        <div class="pf-field inv-photo">
+          <span>Photo</span>
+          <div class="inv-photo-row">
+            <div class="inv-photo-img" id="pfPhotoImg"></div>
+            <div class="inv-photo-act">
+              <button type="button" class="btn btn-ghost inv-photo-btn" id="pfPhotoBtn">📷 Change photo</button>
+              <button type="button" class="inv-photo-undo" id="pfPhotoUndo" hidden>Keep old photo</button>
+              <small class="pf-hint" id="pfPhotoNote"></small>
+            </div>
+          </div>
+          <input type="file" id="pfPhotoFile" accept="image/*" hidden />
+          <small class="pf-err" data-err="photo"></small>
+        </div>
         <div class="inv-stockbox">
           <label class="pf-field" for="pfStock">
             <span>Quantity in stock <i aria-hidden="true">*</i> <small class="inv-unit" id="pfStockUnit"></small></span>
@@ -133,6 +150,17 @@
           <input id="pfName" autocomplete="off" maxlength="120" />
           <small class="pf-hint">End with the pack size, e.g. "Basmati Rice - 1kg" – weight tags are priced from it.</small>
           <small class="pf-err" data-err="name"></small>
+        </label>
+        <label class="pf-field" for="pfEnglish">
+          <span>English name</span>
+          <input id="pfEnglish" autocomplete="off" maxlength="120" placeholder="e.g. Oil (Ruchi Gold) - 1L" />
+          <small class="pf-err" data-err="englishName"></small>
+        </label>
+        <label class="pf-field" for="pfBuy">
+          <span>Purchase price (₹) <small>(per pack · only admins see this)</small></span>
+          <input id="pfBuy" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="What C-Bazaar pays" />
+          <small class="pf-hint" id="pfMargin"></small>
+          <small class="pf-err" data-err="purchase"></small>
         </label>
         <div class="pf-row inv-row2">
           <label class="pf-field" for="pfPrice">
