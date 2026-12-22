@@ -14,6 +14,11 @@
    import script) and uploaded to Storage products/<SKU>-<time>.webp when they save, then the
    product's image / imageUrl point to it. The old file stays in Storage (nothing is deleted).
    The SKU (document ID) stays as it is.
+   ＋ Add stock (new purchase: quantity + purchase price per pack, which becomes the
+   product's purchase price) and － Remove stock (wastage: quantity + reason). Each one is ONE
+   transaction: inventory/stock + (purchase) inventory/purchase + an entry in "logs":
+   { type: purchase|wastage, sku, productName, qty, unit, packQty, stockBefore, stockAfter,
+     purchasePrice, previousPurchasePrice, amount, reason, note, at, by, byName }.
    Add product: next free SKU (CB-038 …), photo required; saved in one transaction that
    refuses if that SKU exists (product + stock + purchase price). Marked source "admin" so
    the items.xlsx import never hides or overwrites it.
@@ -182,14 +187,21 @@
           <div class="inv-tags">${p.volumes.map((v) => `<span>${esc(v)}</span>`).join("")}</div>
           <div class="pt-foot">
             ${stockHtml(p)}
-            <button type="button" class="edit-btn" data-edit="${esc(p.id)}">✎ Edit</button>
+            <div class="inv-acts">
+              <button type="button" class="edit-btn sm-in" data-move="purchase" data-id="${esc(p.id)}" aria-label="Add stock: ${esc(p.name)}">＋ Add</button>
+              <button type="button" class="edit-btn sm-out" data-move="wastage" data-id="${esc(p.id)}" aria-label="Remove stock: ${esc(p.name)}">－ Remove</button>
+              <button type="button" class="edit-btn" data-edit="${esc(p.id)}">✎ Edit</button>
+            </div>
           </div>
         </div>
       </li>`).join("");
   }
   $("#ptSearch").addEventListener("input", (e) => { search = key(e.target.value); render(); });
   document.querySelector(".pt-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-show]"); if (b) { show = b.dataset.show; render(); } });
-  list.addEventListener("click", (e) => { const b = e.target.closest("[data-edit]"); if (b) openForm(products.find((p) => p.id === b.dataset.edit), b); });
+  list.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-edit]"); if (b) return openForm(products.find((p) => p.id === b.dataset.edit), b);
+    const m = e.target.closest("[data-move]"); if (m) openMove(products.find((p) => p.id === m.dataset.id), m.dataset.move, m);
+  });
   // next free SKU: CB-001 … → highest number + 1
   const takenSkus = new Set();   // used by someone else since this page loaded
   function nextSku() {
@@ -460,6 +472,159 @@
   }
   saveBtn.addEventListener("click", save);
   form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+
+  /* ---------- Add stock / Remove stock (with log) ---------- */
+  const sm = { wrap: $("#smWrap"), form: $("#smForm"), save: $("#smSave"), msg: $("#smMsg"), qty: $("#smQty"), price: $("#smPrice"), note: $("#smNote") };
+  let moving = null, moveType = "purchase", moveOpener = null;
+  const round3 = (n) => Math.round(n * 1000) / 1000;
+  const packsOf = (p, q) => (p.quantity > 0 && typeof q === "number" ? round3(q / p.quantity) : null);
+  function smErr(field, text) {
+    const el = sm.form.querySelector(`[data-err="${field}"]`); if (el) el.textContent = text || "";
+    const inp = { qty: sm.qty, price: sm.price, note: sm.note }[field]; if (inp) inp.classList.toggle("bad", !!text);
+  }
+  function smSync() {
+    const p = moving; if (!p) return;
+    const q = readNum(sm.qty.value), u = unitOf(p), now = p.stock ?? 0;
+    const packs = packsOf(p, q);
+    $("#smPacks").textContent = packs != null && q > 0 ? `= ${num(packs)} pack${packs === 1 ? "" : "s"} of ${num(p.quantity)} ${u}` : (u ? `In ${u}` : "");
+    if (typeof q === "number" && q > 0) {
+      const after = round3(moveType === "purchase" ? now + q : now - q);
+      $("#smAfter").innerHTML = `Stock after: <b>${esc(num(after))}</b> ${esc(u)}`;
+      $("#smAfter").classList.toggle("is-neg", after < 0);
+    } else $("#smAfter").textContent = "";
+    const pr = readNum(sm.price.value);
+    if (moveType === "purchase") {
+      const bits = [];
+      if (typeof pr === "number" && packs != null && q > 0) bits.push(`Bill: ${inr(round2(pr * packs))}`);
+      if (typeof pr === "number" && p.purchase != null && pr !== p.purchase) bits.push(`was ${inr(p.purchase)} → becomes the purchase price`);
+      if (typeof pr === "number" && pr > 0 && p.price > 0 && pr > p.price) bits.push(`higher than the C-Bazaar price ${inr(p.price)}`);
+      $("#smPriceHint").textContent = bits.join(" · ");
+      $("#smPriceHint").classList.toggle("inv-loss", typeof pr === "number" && pr > p.price);
+    }
+  }
+  [sm.qty, sm.price].forEach((el) => el.addEventListener("input", smSync));
+
+  async function loadHistory(p) {
+    const ul = $("#smHist");
+    ul.innerHTML = `<li class="muted">Loading…</li>`;
+    try {
+      const { db, fs } = await firestore();
+      const snap = await fs.getDocs(fs.query(fs.collection(db, "logs"), fs.where("sku", "==", p.id), fs.limit(100)));
+      if (moving !== p) return;
+      const rows = snap.docs.map((d) => d.data()).filter((x) => x.type === "purchase" || x.type === "wastage")
+        .sort((a, b) => ((b.at && b.at.toMillis && b.at.toMillis()) || 0) - ((a.at && a.at.toMillis && a.at.toMillis()) || 0)).slice(0, 10);
+      ul.innerHTML = rows.length ? rows.map((x) => {
+        const t = x.at && x.at.toMillis ? new Date(x.at.toMillis()) : null;
+        const when = t ? t.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + " " + t.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "";
+        const inn = x.type === "purchase";
+        return `<li><span class="sm-q ${inn ? "is-in" : "is-out"}">${inn ? "+" : "−"}${esc(num(x.qty))} ${esc(x.unit || "")}</span>
+          <span class="sm-d">${inn ? `Purchase @ ${inr(x.purchasePrice)}` : esc(x.reason || "Wastage")}${x.note ? " · " + esc(x.note) : ""}<small>${esc(when)}${x.byName ? " · " + esc(x.byName) : ""}</small></span></li>`;
+      }).join("") : `<li class="muted">No stock moves yet.</li>`;
+    } catch (e) {
+      console.warn("[C-Bazaar] Stock history:", e);
+      if (moving === p) ul.innerHTML = `<li class="muted">${e && e.code === "permission-denied" ? "History not available – publish the latest database rules." : "Couldn't load history."}</li>`;
+    }
+  }
+
+  function openMove(p, type, from) {
+    if (!p) return;
+    moving = p; moveType = type; moveOpener = from || null;
+    const inn = type === "purchase", u = unitOf(p);
+    sm.form.querySelectorAll("[data-err]").forEach((el) => smErr(el.dataset.err, "")); sm.msg.textContent = "";
+    $("#smTitle").textContent = inn ? "Add stock · new purchase" : "Remove stock · wastage";
+    $("#smSub").textContent = `${p.name} · SKU ${p.id}`;
+    $("#smNow").innerHTML = `Now in stock: <b>${p.stock == null ? "not set" : esc(num(p.stock)) + " " + esc(u)}</b>`;
+    $("#smQtyLabel").innerHTML = `${inn ? "Quantity received" : "Quantity to remove"}${u ? ` (in ${esc(u)})` : ""} <i aria-hidden="true">*</i>`;
+    $("#smPriceField").hidden = !inn; $("#smReasonField").hidden = inn;
+    $("#smPackOf").textContent = p.quantity > 0 ? `(1 pack = ${num(p.quantity)} ${u})` : "";
+    $("#smNoteLabel").textContent = inn ? "Supplier / bill no. (optional)" : "Note (optional)";
+    sm.qty.value = ""; sm.note.value = ""; sm.price.value = inn && p.purchase != null ? p.purchase : "";
+    sm.form.querySelector('input[name="smReason"][value="Wastage"]').checked = true;
+    $("#smPriceHint").textContent = "";
+    sm.save.textContent = inn ? "Add stock" : "Remove stock";
+    sm.save.className = "btn " + (inn ? "btn-primary" : "btn-danger");
+    sm.save.disabled = false;
+    smSync();
+    sm.wrap.hidden = false; document.body.classList.add("ed-open");
+    setTimeout(() => sm.qty.focus(), 50);
+    loadHistory(p);
+  }
+  function closeMove() {
+    if (sm.wrap.hidden || sm.save.classList.contains("saving")) return;
+    sm.wrap.hidden = true; document.body.classList.remove("ed-open");
+    if (moveOpener && moveOpener.isConnected) moveOpener.focus();
+    moving = null;
+  }
+  sm.wrap.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeMove(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sm.wrap.hidden) closeMove(); });
+
+  class StockError extends Error {}
+  async function saveMove() {
+    const p = moving; if (!p) return;
+    const inn = moveType === "purchase";
+    sm.form.querySelectorAll("[data-err]").forEach((el) => smErr(el.dataset.err, "")); sm.msg.textContent = "";
+    let ok = true;
+    const q = readNum(sm.qty.value), pr = readNum(sm.price.value);
+    if (q === "" || q === null || !(q > 0)) { smErr("qty", "Enter a quantity more than 0, e.g. 50 or 12.5."); ok = false; }
+    else if (q > 10000000) { smErr("qty", "That's too large."); ok = false; }
+    else if (!inn && q > (p.stock ?? 0)) { smErr("qty", `Only ${num(Math.max(0, p.stock ?? 0))} ${unitOf(p)} in stock. Correct the stock with Edit first if the count is wrong.`); ok = false; }
+    if (inn && (pr === "" || pr === null)) { smErr("price", "Enter the purchase price per pack, e.g. 140."); ok = false; }
+    else if (inn && pr > 10000000) { smErr("price", "That's too large."); ok = false; }
+    if (!ok) { const f = sm.form.querySelector(".bad"); if (f) f.focus(); return; }
+    const reason = inn ? null : (sm.form.querySelector('input[name="smReason"]:checked') || {}).value || "Wastage";
+    const note = sm.note.value.trim().replace(/\s+/g, " ");
+    const price = inn ? round2(pr) : null;
+    sm.save.disabled = true; sm.save.classList.add("saving"); sm.save.textContent = "Saving…";
+    try {
+      const { db, fs } = await firestore();
+      const invRef = fs.doc(db, "inventory", "stock"), buyRef = fs.doc(db, "inventory", "purchase");
+      const logRef = fs.doc(fs.collection(db, "logs"));
+      const who = { updatedAt: fs.serverTimestamp(), updatedBy: user.phone, updatedByName: myName };
+      let result;
+      await fs.runTransaction(db, async (tx) => {
+        const inv = await tx.get(invRef);
+        const buy = inn ? await tx.get(buyRef) : null;
+        const now = inv.exists() ? Number(((inv.data() || {}).stock || {})[p.id]) || 0 : 0;
+        const prev = buy && buy.exists() ? ((buy.data() || {}).price || {})[p.id] : undefined;
+        if (!inn && q > now) throw new StockError(String(now));
+        const after = round3(inn ? now + q : now - q);
+        const packs = packsOf(p, q);
+        const value = inn ? price : (typeof prev === "number" ? prev : p.purchase);
+        const log = { type: moveType, sku: p.id, productName: p.name, qty: q, unit: unitOf(p), stockBefore: now, stockAfter: after,
+                      at: who.updatedAt, by: user.phone, byName: myName };
+        if (p.quantity > 0) log.packQty = p.quantity;
+        if (inn) { log.purchasePrice = price; if (typeof prev === "number") log.previousPurchasePrice = prev; }
+        else log.reason = reason;
+        if (packs != null && typeof value === "number") log.amount = round2(value * packs);   // bill / value lost
+        if (note) log.note = note;
+        tx.update(invRef, new fs.FieldPath("stock", p.id), after, "updatedAt", who.updatedAt, "updatedBy", who.updatedBy, "updatedByName", who.updatedByName);
+        if (inn) tx.set(buyRef, { price: { [p.id]: price }, ...who }, { merge: true });
+        tx.set(logRef, log);
+        result = { after, amount: log.amount };
+      });
+      const row = { ...p, stock: result.after, ...(inn ? { purchase: price } : {}) };
+      products = products.map((x) => (x.id === p.id ? row : x));
+      sm.save.classList.remove("saving");
+      closeMove();
+      render();
+      const u = unitOf(p) ? " " + unitOf(p) : "";
+      toast(inn ? `+${num(q)}${u} ${p.name} · stock ${num(result.after)}${u} · purchase ${inr(price)}`
+                : `−${num(q)}${u} ${p.name} (${reason}) · stock ${num(result.after)}${u}`);
+    } catch (err) {
+      console.error("[C-Bazaar] Could not save stock move:", err);
+      sm.save.classList.remove("saving"); sm.save.disabled = false; sm.save.textContent = inn ? "Add stock" : "Remove stock";
+      if (err instanceof StockError) {
+        p.stock = Number(err.message); render(); $("#smNow").innerHTML = `Now in stock: <b>${esc(num(p.stock))} ${esc(unitOf(p))}</b>`;
+        smErr("qty", `Stock changed meanwhile: only ${num(Math.max(0, p.stock))} ${unitOf(p)} left.`);
+        return;
+      }
+      sm.msg.textContent = err && err.code === "permission-denied"
+        ? "Not allowed. Please make sure the latest database rules are published."
+        : "Couldn't save. Please check your internet connection and try again.";
+    }
+  }
+  sm.save.addEventListener("click", saveMove);
+  sm.form.addEventListener("submit", (e) => { e.preventDefault(); saveMove(); });
 
   /* ---------- Load ---------- */
   let loading = false;

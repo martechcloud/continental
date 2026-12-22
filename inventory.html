@@ -219,6 +219,62 @@
     </section>
   </div>
 
+  <!-- Add stock (new purchase) / Remove stock (wastage) -->
+  <div class="ed-wrap" id="smWrap" hidden>
+    <div class="ed-scrim" data-close></div>
+    <section class="ed-box" role="dialog" aria-modal="true" aria-labelledby="smTitle">
+      <header class="ed-head">
+        <div>
+          <h2 id="smTitle">Add stock</h2>
+          <p class="muted" id="smSub"></p>
+        </div>
+        <button type="button" class="ed-x" data-close aria-label="Close">×</button>
+      </header>
+      <form class="ed-scroll pf-form" id="smForm" novalidate>
+        <p class="sm-now" id="smNow"></p>
+        <label class="pf-field" for="smQty">
+          <span id="smQtyLabel">Quantity received <i aria-hidden="true">*</i></span>
+          <input id="smQty" inputmode="decimal" autocomplete="off" maxlength="10" />
+          <small class="pf-hint" id="smPacks"></small>
+          <small class="pf-err" data-err="qty"></small>
+        </label>
+        <label class="pf-field" for="smPrice" id="smPriceField">
+          <span>Purchase price per pack (₹) <i aria-hidden="true">*</i> <small id="smPackOf"></small></span>
+          <input id="smPrice" inputmode="decimal" autocomplete="off" maxlength="10" />
+          <small class="pf-hint" id="smPriceHint"></small>
+          <small class="pf-err" data-err="price"></small>
+        </label>
+        <div class="pf-field" id="smReasonField">
+          <span>Reason <i aria-hidden="true">*</i></span>
+          <div class="sm-reasons" role="radiogroup" aria-label="Reason">
+            <label><input type="radio" name="smReason" value="Wastage" checked /><span>Wastage</span></label>
+            <label><input type="radio" name="smReason" value="Damaged" /><span>Damaged</span></label>
+            <label><input type="radio" name="smReason" value="Expired" /><span>Expired</span></label>
+            <label><input type="radio" name="smReason" value="Other" /><span>Other</span></label>
+          </div>
+        </div>
+        <label class="pf-field" for="smNote">
+          <span id="smNoteLabel">Note</span>
+          <input id="smNote" autocomplete="off" maxlength="200" />
+          <small class="pf-err" data-err="note"></small>
+        </label>
+        <p class="sm-after" id="smAfter"></p>
+        <div class="sm-hist">
+          <h3>Recent history</h3>
+          <ul id="smHist"><li class="muted">Loading…</li></ul>
+        </div>
+        <button type="submit" hidden></button>
+      </form>
+      <footer class="ed-foot">
+        <p class="msg" id="smMsg" role="status" aria-live="polite"></p>
+        <div class="ed-actions">
+          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+          <button type="button" class="btn btn-primary" id="smSave">Add stock</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="firebase-config.js"></script>

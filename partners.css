@@ -132,6 +132,33 @@
 .inv-photo-act { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; min-width: 0; }
 .inv-photo-btn { padding: .5rem .9rem; font-size: .85rem; }
 .inv-photo-undo { background: none; border: 0; padding: 0; color: var(--gray); font-size: .78rem; text-decoration: underline; cursor: pointer; }
+.inv-acts { display: flex; gap: .35rem; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.inv-card .inv-acts .edit-btn { margin-left: 0; }
+.edit-btn.sm-in { color: var(--green); }
+.edit-btn.sm-out { color: #c2410c; }
+.edit-btn.sm-out:hover { border-color: #c2410c; }
+.sm-now { margin: 0; padding: .65rem .85rem; border-radius: 12px; background: #F3FAF0; border: 1px solid rgba(56,163,74,.2); font-size: .9rem; }
+.sm-now b { font-family: "Space Grotesk", monospace; }
+.sm-after { margin: 0; font-size: .9rem; }
+.sm-after b { font-family: "Space Grotesk", monospace; color: var(--green); }
+.sm-after.is-neg b { color: #e5484d; }
+.sm-reasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.sm-reasons label { position: relative; }
+.sm-reasons input { position: absolute; opacity: 0; inset: 0; }
+.sm-reasons span { display: block; text-align: center; padding: .55rem .3rem; border: 1.5px solid var(--line); border-radius: 10px; font-size: .82rem; font-weight: 600; cursor: pointer; }
+.sm-reasons input:checked + span { border-color: #c2410c; color: #c2410c; background: #FFF7ED; }
+.sm-reasons input:focus-visible + span { outline: 2px solid #c2410c; outline-offset: 2px; }
+.sm-hist h3 { margin: .2rem 0 .4rem; font-size: .85rem; color: var(--gray); font-weight: 700; }
+.sm-hist ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.sm-hist li { display: flex; gap: .6rem; align-items: baseline; font-size: .82rem; padding: .4rem 0; border-top: 1px dashed var(--line); }
+.sm-q { flex: none; min-width: 5.5rem; font: 700 .85rem "Space Grotesk", monospace; }
+.sm-q.is-in { color: var(--green); }
+.sm-q.is-out { color: #c2410c; }
+.sm-d { min-width: 0; overflow-wrap: anywhere; }
+.sm-d small { display: block; color: var(--gray); }
+.btn-danger { background: #c2410c; color: #fff; border: 0; }
+.btn-danger:hover { background: #9a3412; }
+@media (max-width: 380px) { .sm-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .inv-en { display: block; font-size: .8rem; color: var(--gray); overflow-wrap: anywhere; }
 .inv-buy { margin: 0; font-size: .8rem; color: var(--gray); }
 .inv-buy b { font: 700 .88rem "Space Grotesk", monospace; color: inherit; }
