@@ -189,3 +189,86 @@ body.ed-open { overflow: hidden; }
   .ord-table tbody tr { grid-template-areas: "id id" "pill pill" "date date" "partner partner" "info info" "items items" "acts acts"; }
   .ord-table .c-status > .status { justify-self: start; margin: .3rem 0 .1rem; }
 }
+
+/* Send WhatsApp update (delivered orders) */
+.wa-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 38px; padding: 0 .9rem;
+  border-radius: 10px; background: #25D366; color: #fff; text-decoration: none; white-space: nowrap;
+  font: 600 .84rem "Poppins", sans-serif; box-shadow: 0 4px 12px rgba(37,211,102,.25); transition: background .2s;
+}
+.wa-btn:hover { background: #1EBE5A; }
+.wa-btn:focus-visible { outline: 3px solid rgba(37,211,102,.4); outline-offset: 2px; }
+.wa-btn svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.toast.has-action { pointer-events: auto; display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; justify-content: center; }
+.toast-act { color: #25D366; font-weight: 700; text-decoration: underline; white-space: nowrap; }
+@media (max-width: 640px) {
+  .st-acts .row-actions { flex-wrap: wrap; }
+  .st-acts .row-actions > .wa-btn { flex: 1 1 100%; min-height: 42px; }
+}
+
+/* Admin filters */
+.ord-filters {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: .6rem .7rem; align-items: end;
+  margin: 0 0 1rem; padding: .8rem .9rem; border-radius: 16px; border: 1px solid var(--line); background: #fff;
+}
+.ord-filters[hidden] { display: none; }
+.ord-filters.is-on { border-color: rgba(56,163,74,.45); background: #F8FCF6; }
+.of-field { display: grid; gap: .3rem; min-width: 0; }
+.of-label { font: 600 .7rem "Poppins", sans-serif; color: var(--gray); text-transform: uppercase; letter-spacing: .05em; }
+.ord-filters select, .ord-filters input[type="date"] {
+  width: 100%; min-width: 0; height: 42px; padding: 0 .7rem; border-radius: 10px;
+  border: 1.5px solid rgba(56,163,74,.25); background-color: #fff; color: var(--ink);
+  font: 500 .88rem "Poppins", sans-serif; transition: border-color .2s, box-shadow .2s;
+}
+.ord-filters select {
+  padding-right: 2rem; cursor: pointer; -webkit-appearance: none; appearance: none; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338A34A' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .55rem center; background-size: 16px;
+}
+.ord-filters input[type="date"] { cursor: pointer; padding: 0 .5rem; }
+.ord-filters input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 2px; cursor: pointer; }
+.ord-filters select:focus, .ord-filters input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(56,163,74,.14); }
+.ord-filters .set { border-color: var(--green); background-color: #EEF8EA; font-weight: 600; }
+.of-clear {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; height: 42px; padding: 0 .9rem;
+  border-radius: 10px; border: 1.5px solid #E5484D; background: #fff; color: #C0392B;
+  font: 600 .84rem "Poppins", sans-serif; cursor: pointer; white-space: nowrap; transition: background .2s;
+}
+.of-clear svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.of-clear:hover:not(:disabled) { background: #FDECEC; }
+.of-clear:disabled { border-color: var(--line); color: var(--gray); cursor: default; opacity: .7; }
+.ord-tabs { flex-wrap: wrap; }   /* computers: all tabs visible (wrap instead of scrolling) */
+@media (max-width: 900px) {
+  .ord-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .of-clear { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .ord-filters { padding: .7rem; gap: .5rem; }
+  .ord-filters select, .ord-filters input[type="date"] { height: 44px; font-size: 16px; }   /* phones don't zoom in */
+  .ord-filters input[type="date"] { padding: 0 .35rem; }
+}
+
+/* WhatsApp update button: a different colour per status */
+.wa-btn.s-pending { background: #E07A1F; box-shadow: 0 4px 12px rgba(224,122,31,.25); }
+.wa-btn.s-pending:hover { background: #C9690F; }
+.wa-btn.s-partial { background: #7C4DDB; box-shadow: 0 4px 12px rgba(124,77,219,.25); }
+.wa-btn.s-partial:hover { background: #6A3CC8; }
+
+/* Admin: payment pending summary */
+.pay-sum { display: grid; gap: .7rem; margin: 0 0 1rem; }
+.pay-sum[hidden] { display: none; }
+.ps-card { padding: .9rem 1rem; border-radius: 16px; border: 1.5px solid rgba(224,122,31,.35); background: #FFF8F1; display: grid; gap: .6rem; }
+.ps-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem .9rem; }
+.ps-title, .ps-total { margin: 0; font-size: .9rem; }
+.ps-total b { color: #B05300; font-size: 1.05rem; }
+.ps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.ps-list li { display: flex; align-items: center; gap: .5rem; padding: .4rem .6rem; border-radius: 10px; background: #fff; font-size: .85rem; }
+.ps-list .ps-id { font: 700 .85rem "Space Grotesk", monospace; color: var(--green); overflow-wrap: anywhere; }
+.ps-list .status { font-size: .7rem; padding: .18rem .55rem; margin: 0; }
+.ps-list b { margin-left: auto; white-space: nowrap; }
+.ps-send { justify-self: start; }
+.ps-nophone { margin: 0; font-size: .82rem; color: var(--gray); }
+@media (max-width: 640px) {
+  .ps-send { justify-self: stretch; min-height: 44px; }
+  .ps-list .status { display: none; }   /* phones: ID + amount only */
+}

@@ -71,6 +71,33 @@
       <button type="button" role="tab" class="ord-tab" id="tabDelivered" aria-selected="false" aria-controls="actCard">Delivered <small>today &amp; yesterday</small> <b id="countDelivered">–</b></button>
     </div>
 
+    <!-- Admin: filters -->
+    <div class="ord-filters" id="ordFilters" role="search" aria-label="Filter orders" hidden>
+      <label class="of-field">
+        <span class="of-label">Trade name</span>
+        <select id="fTrade"><option value="">All trade names</option></select>
+      </label>
+      <label class="of-field">
+        <span class="of-label">Customer name</span>
+        <select id="fCust"><option value="">All customers</option></select>
+      </label>
+      <label class="of-field">
+        <span class="of-label">From date</span>
+        <input type="date" id="fFrom" />
+      </label>
+      <label class="of-field">
+        <span class="of-label">To date</span>
+        <input type="date" id="fTo" />
+      </label>
+      <button type="button" class="of-clear" id="fClear" disabled title="Clear filters">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h14l-5.5 6.5V17l-3 2v-7.5L3 5Z"/><path d="m16 14 5 5m0-5-5 5"/></svg>
+        <span>Clear</span>
+      </button>
+    </div>
+
+    <!-- Admin: payment pending summary for the filtered partner(s) -->
+    <section class="pay-sum" id="paySum" aria-label="Payment pending summary" hidden></section>
+
     <div class="act-tools" id="actTools" hidden>
       <p class="act-count" id="actCount"></p>
       <button type="button" class="btn btn-ghost btn-sm" id="refreshBtn">

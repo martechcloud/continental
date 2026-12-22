@@ -31,6 +31,7 @@
   const MAX_ORDERS = 500;
   const ITEMS_PREVIEW = 3;
   const CONFIRM_MS = 4000;      // "Tap again to confirm" window
+  const TRACK_URL = "https://martechcloud.github.io/continental/activity.html";
 
   const $ = (s, el = document) => el.querySelector(s);
   const inr = (n) => {
@@ -72,7 +73,20 @@
 
   /* ---------- Toast ---------- */
   const toastEl = $("#toast"); let toastT;
-  function toast(text) { toastEl.textContent = text; toastEl.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove("show"), 2600); }
+  function toast(text, action) {
+    toastEl.textContent = text;
+    toastEl.classList.toggle("has-action", !!action);
+    if (action) {
+      const a = document.createElement("a");
+      a.className = "toast-act"; a.href = action.href;
+      if (/^https:/.test(action.href)) { a.target = "_blank"; a.rel = "noopener"; }   // app links open the app directly
+      a.textContent = action.label;
+      a.addEventListener("click", () => setTimeout(() => toastEl.classList.remove("show"), 300));
+      toastEl.append(" ", a);
+    }
+    toastEl.classList.add("show"); clearTimeout(toastT);
+    toastT = setTimeout(() => toastEl.classList.remove("show"), action ? 9000 : 2600);
+  }
 
   /* ---------- Firestore ---------- */
   class SetupError extends Error {}
@@ -136,6 +150,124 @@
     out.delivered.sort((a, b) => (b.deliveredAt || b.at) - (a.deliveredAt || a.at));
     return out;
   }
+  /* ---------- Admin filters: trade name, customer name, order date range ---------- */
+  const F = { trade: "", cust: "", from: "", to: "" };
+  const fEl = { box: $("#ordFilters"), trade: $("#fTrade"), cust: $("#fCust"), from: $("#fFrom"), to: $("#fTo"), clear: $("#fClear") };
+  const filtersOn = () => ADMIN && !!(F.trade || F.cust || F.from || F.to);
+  const dayStart = (d) => new Date(d + "T00:00:00").getTime();
+  const dayEnd = (d) => new Date(d + "T23:59:59.999").getTime();
+  function passes(r) {
+    if (!filtersOn()) return true;
+    const p = partnerOf(r);
+    if (F.trade && norm(p.tradeName) !== F.trade) return false;
+    if (F.cust && norm(p.name) !== F.cust) return false;
+    if (F.from && r.at < dayStart(F.from)) return false;
+    if (F.to && r.at > dayEnd(F.to)) return false;
+    return true;
+  }
+  const view = (key) => (data[key] || []).filter(passes);
+  // Dropdown choices from the partner list (keeps the current choice if it's still there)
+  function fillFilters() {
+    const uniq = (key) => {
+      const m = new Map();
+      partners.forEach((p) => { const t = String(p[key] || "").trim(); if (t) m.set(norm(t), t); });
+      return [...m].sort((a, b) => a[1].localeCompare(b[1]));
+    };
+    const fill = (sel, label, list) => {
+      const cur = sel.value;
+      sel.innerHTML = `<option value="">${label}</option>` + list.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+      sel.value = list.some(([v]) => v === cur) ? cur : "";
+    };
+    fill(fEl.trade, "All trade names", uniq("tradeName"));
+    fill(fEl.cust, "All customers", uniq("name"));
+    readFilters();
+    fEl.box.hidden = false;
+  }
+  function readFilters() {
+    if (fEl.from.value && fEl.to.value && fEl.from.value > fEl.to.value) [fEl.from.value, fEl.to.value] = [fEl.to.value, fEl.from.value]; // dates the wrong way round
+    Object.assign(F, { trade: fEl.trade.value, cust: fEl.cust.value, from: fEl.from.value, to: fEl.to.value });
+    fEl.to.min = F.from; fEl.from.max = F.to;
+    fEl.clear.disabled = !filtersOn();
+    fEl.box.classList.toggle("is-on", filtersOn());
+    [fEl.trade, fEl.cust, fEl.from, fEl.to].forEach((e) => e.classList.toggle("set", !!e.value));
+  }
+  if (ADMIN) {
+    [fEl.trade, fEl.cust, fEl.from, fEl.to].forEach((e) => e.addEventListener("change", () => { readFilters(); disarm(); render(); }));
+    fEl.clear.addEventListener("click", () => {
+      fEl.trade.value = fEl.cust.value = fEl.from.value = fEl.to.value = "";
+      readFilters(); render(); toast("Filters cleared");
+    });
+  }
+
+  /* ---------- Admin: payment pending summary ----------
+     With a trade name / customer name filter (dates optional): the filtered orders that
+     are "payment pending" (whole bill due) or "partial payment" (bill − paid), per partner,
+     with a button to send that partner the list on WhatsApp. */
+  const dueOf = (r) => {
+    const k = norm(r.status);
+    if (r.billTotal == null) return 0;
+    if (k === PENDING) return r.billTotal;
+    if (k === PARTIAL) return Math.max(0, round2(r.billTotal - (r.paidAmount || 0)));
+    return 0;
+  };
+  const shortDay = (s) => new Date(s + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  // ONE summary for everything the filter shows: payment pending + partial payment together
+  function pendingGroups() {
+    if (!ADMIN || !(F.trade || F.cust)) return [];
+    const rows = [];
+    for (const r of view("all")) { const due = dueOf(r); if (due) rows.push({ r, due }); }
+    if (!rows.length) return [];
+    rows.sort((a, b) => a.r.at - b.r.at);
+    // shop name(s) and the customer name, from the partner records of these orders
+    const shops = new Map(), people = new Map();
+    rows.forEach(({ r }) => {
+      const p = partnerOf(r);
+      if (p.tradeName) shops.set(norm(p.tradeName), p.tradeName);
+      if (p.name) people.set(norm(p.name), p.name);
+    });
+    // send to the number of the latest unpaid order's partner (first saved number), else that order's number
+    const latest = rows[rows.length - 1].r, lp = partnerOf(latest);
+    const phone = (lp.phones || []).find((x) => /^[6-9]\d{9}$/.test(x)) || latest.partnerPhone;
+    const name = [...shops.values()].join(" / ") || [...people.values()].join(" / ") || "+91 " + pretty(latest.partnerPhone);
+    return [{ key: "all", name, customer: [...people.values()].join(" / "), phone, rows, total: round2(rows.reduce((t, x) => t + x.due, 0)) }];
+  }
+  function summaryMessage(g) {
+    const period = F.from || F.to ? `Orders: ${F.from ? shortDay(F.from) : "start"} to ${F.to ? shortDay(F.to) : "today"}` : "";
+    return [
+      "*C-Bazaar – Payment pending*",
+      `Partner: ${g.name}`,
+      ...(g.customer && g.customer !== g.name ? [`Customer: ${g.customer}`] : []),
+      `Date: ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`,
+      ...(period ? [period] : []),
+      "",
+      ...g.rows.map((x, i) => `${i + 1}. ${x.r.id} – ${inr(x.due)}${norm(x.r.status) === PARTIAL ? " (part paid)" : ""}`),
+      "",
+      `*Total pending: ${inr(g.total)}*`,
+      "",
+      `You can check the details here: ${TRACK_URL.replace(/^https:\/\//, "")}`,
+    ].join("\n");
+  }
+  function renderPaySummary() {
+    const box = $("#paySum");
+    const groups = pendingGroups();
+    box.hidden = !groups.length;
+    if (!groups.length) { box.innerHTML = ""; return; }
+    box.innerHTML = groups.map((g) => {
+      const url = /^[6-9]\d{9}$/.test(g.phone || "") ? businessLink("91" + g.phone, summaryMessage(g)) : "";
+      return `
+      <div class="ps-card">
+        <div class="ps-head">
+          <p class="ps-title"><b>${esc(g.name)}</b> · ${g.rows.length} order${g.rows.length === 1 ? "" : "s"} with payment pending</p>
+          <p class="ps-total">Total pending <b>${esc(inr(g.total))}</b></p>
+        </div>
+        <ul class="ps-list">${g.rows.map((x) => `<li><span class="ps-id">${esc(x.r.id)}</span>${statusPill(x.r.status)}<b>${esc(inr(x.due))}</b></li>`).join("")}</ul>
+        ${url ? `<a class="wa-btn s-pending ps-send" href="${esc(url)}"${isWebLink(url) ? ` target="_blank" rel="noopener"` : ""}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Zm5.2 12.6c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7a11.8 11.8 0 0 1-4.6-4c-.3-.5-1.1-1.6-1.1-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.4 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.1.1.6-.1 1.1Z"/></svg>
+            Send payment pending summary</a>` : `<p class="ps-nophone">No phone number saved for this partner.</p>`}
+      </div>`;
+    }).join("");
+  }
+
   const findRow = (id) => (ADMIN ? data.all || [] : [...(data.placed || []), ...(data.delivered || [])]).find((r) => r.id === id);
 
   // Who the order is for (by partner ID; older orders by number)
@@ -171,6 +303,7 @@
     const S = {
       loading: ["", "Loading orders…", ""],
       none: (TABS.find((t) => t.key === tab) || TABS[0]).none,
+      filtered: ["🔍", "No orders match these filters", "Try another trade name, customer or dates, or tap Clear."],
       error: ["⚠️", "Couldn't load orders", text || "Please check your internet connection and try again."],
     }[kind];
     card.hidden = true;
@@ -247,13 +380,59 @@
     if (k === COMPLETED && MODES[r.paymentMode]) return `<span class="a-pay">Paid by ${MODES[r.paymentMode].toLowerCase()}</span>`;
     return "";
   }
+  /* ---------- WhatsApp Business for staff / admin ----------
+     Android  → opens the WhatsApp Business app (com.whatsapp.w4b); if it isn't installed,
+                Android shows its Play Store page (regular WhatsApp is never used).
+     iPhone   → whatsapp:// – iOS has no link that picks WhatsApp Business, so iOS chooses
+                (on staff iPhones keep only WhatsApp Business installed).
+     Computer → wa.me (WhatsApp Web / desktop app). */
+  const UA = navigator.userAgent || "";
+  const IS_ANDROID = /Android/i.test(UA);
+  const IS_IOS = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  function businessLink(phone, text) {
+    const q = `phone=${phone}&text=${encodeURIComponent(text)}`;
+    if (IS_ANDROID) return `intent://send?${q}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end`;
+    if (IS_IOS) return `whatsapp://send?${q}`;
+    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  }
+  const isWebLink = (url) => /^https:/.test(url);
+
+  /* ---------- WhatsApp update to the partner (after delivery) ----------
+     Opens WhatsApp with the message ready; the staff member taps Send there. */
+  // Short and simple: order ID, date and where to see the update (no items, no amounts)
+  // One short line per status (no items, no amounts) + the link to see the details
+  const WA_TEXT = {
+    [DELIVERED]: "Your order has been delivered. You can check your order update here:",
+    [PENDING]: "Payment for your order is pending. You can check the details here:",
+    [PARTIAL]: "We have received part of the payment for your order; the rest is pending. You can check the details here:",
+  };
+  const hasWa = (r) => !!WA_TEXT[norm(r.status)];
+  function statusMessage(r) {
+    const k = norm(r.status);
+    const when = k === DELIVERED ? r.deliveredAt || r.statusAt : r.statusAt || r.deliveredAt;
+    const day = new Date(when || Date.now()).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    return [
+      "*C-Bazaar*",
+      `Order ID: ${r.id}`,
+      `Date: ${day}`,
+      "",
+      `${WA_TEXT[k]} ${TRACK_URL.replace(/^https:\/\//, "")}`,
+    ].join("\n");
+  }
+  const waUrl = (r) => /^[6-9]\d{9}$/.test(r.partnerPhone || "") ? businessLink("91" + r.partnerPhone, statusMessage(r)) : "";
+  function waBtn(r) {
+    const url = waUrl(r);
+    return url && hasWa(r) ? `<a class="wa-btn ${STATUS_CLASS[norm(r.status)] || ""}" href="${esc(url)}"${isWebLink(url) ? ` target="_blank" rel="noopener"` : ""} aria-label="Send WhatsApp update to the partner for ${esc(r.id)}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Zm5.2 12.6c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7a11.8 11.8 0 0 1-4.6-4c-.3-.5-1.1-1.6-1.1-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.4 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.1.1.6-.1 1.1Z"/></svg>
+        Send WhatsApp update</a>` : "";
+  }
   function actionsHtml(r) {
     const id = esc(r.id), k = norm(r.status);
     if (ADMIN) {
       const opts = (STATUSES.includes(k) ? "" : `<option value="" selected disabled>${esc(String(r.status || "—"))}</option>`)
         + STATUSES.map((s) => `<option value="${s}"${s === k ? " selected" : ""}>${STATUS_LABEL[s]}</option>`).join("");
       const paid = k === PARTIAL && r.paidAmount != null ? r.paidAmount : "";
-      return `<span class="row-actions"><button type="button" class="edit-btn" data-edit="${id}">✎ Edit items</button></span>
+      return `<span class="row-actions">${waBtn(r)}<button type="button" class="edit-btn" data-edit="${id}">✎ Edit items</button></span>
            <div class="st-box" data-st-box="${id}">
              <label class="st-label" for="st-${id}">Change status</label>
              <div class="st-row">
@@ -272,24 +451,25 @@
     return k === PLACED ? `<span class="row-actions">
              <button type="button" class="edit-btn" data-edit="${id}">✎ Edit items</button>
              <button type="button" class="mark-btn" data-id="${id}">✓ Mark delivered</button>
-           </span>` : "";
+           </span>` : k === DELIVERED && waBtn(r) ? `<span class="row-actions">${waBtn(r)}</span>` : "";
   }
 
   function render() {
+    if (ADMIN) renderPaySummary();
     TABS.forEach((t) => {
-      $("#count" + cap(t.key)).textContent = (data[t.key] || []).length;
+      $("#count" + cap(t.key)).textContent = view(t.key).length;
       $("#tab" + cap(t.key)).setAttribute("aria-selected", String(t.key === tab));
     });
     const T = TABS.find((t) => t.key === tab);
     const byDelivery = tab === "delivered";
     $("#dateHead").textContent = byDelivery ? "Delivered" : "Placed";
     $("#tableCaption").textContent = ADMIN ? T.label + " – all partners" : tab === "placed" ? "Orders waiting for delivery" : "Orders delivered today and yesterday";
-    const rows = data[tab] || [];
+    const rows = view(tab);
     tools.hidden = false;
     $("#actCount").innerHTML = ADMIN
-      ? `<b>${rows.length}</b> order${rows.length === 1 ? "" : "s"}${data.capped ? ` · latest ${MAX_ADMIN} loaded` : ""}`
+      ? `<b>${rows.length}</b>${filtersOn() ? ` of ${(data[tab] || []).length}` : ""} order${(filtersOn() ? (data[tab] || []).length : rows.length) === 1 ? "" : "s"}${filtersOn() ? " · filtered" : ""}${data.capped ? ` · latest ${MAX_ADMIN} loaded` : ""}`
       : `<b>${rows.length}</b> ${tab === "placed" ? "waiting" : "delivered today &amp; yesterday"}`;
-    if (!rows.length) return showState("none");
+    if (!rows.length) return showState(filtersOn() ? "filtered" : "none");
     state.hidden = true;
     card.hidden = false;
     rowsEl.innerHTML = rows.map((r) => {
@@ -367,8 +547,9 @@
         next === DELIVERED ? { deliveredAt: now, deliveredBy: user.phone, deliveredByName: myName } : {},
         next === PARTIAL ? { paidAmount: amount } : {}, next === COMPLETED ? { paymentMode: mode } : {});
       data = { ...group(data.all), capped: data.capped };
-      toast(`${id} → ${STATUS_LABEL[next]}${next === PARTIAL ? " · pending " + inr(round2(r.billTotal - amount)) : next === COMPLETED ? " · " + MODES[mode] : ""}`);
       render();
+      const url = hasWa(r) ? waUrl(r) : "";
+      toast(`${id} → ${STATUS_LABEL[next]}${next === PARTIAL ? " · pending " + inr(round2(r.billTotal - amount)) : next === COMPLETED ? " · " + MODES[mode] : ""}`, url ? { label: "Send WhatsApp update", href: url } : null);
     } catch (err) {
       console.error("[C-Bazaar] Could not update order:", err);
       controls.forEach((c) => (c.disabled = false)); b.textContent = "Update"; readBox(box);
@@ -409,8 +590,9 @@
         const [r] = data.placed.splice(i, 1);
         data.delivered.unshift({ ...r, status: DELIVERED, deliveredAt: Date.now(), deliveredBy: user.phone, deliveredByName: myName });
       }
-      toast(`${id} marked as delivered`);
       render();
+      const done = findRow(id), url = done && waUrl(done);
+      toast(`${id} marked as delivered`, url ? { label: "Send WhatsApp update", href: url } : null);
     } catch (err) {
       console.error("[C-Bazaar] Could not update order:", err);
       b.disabled = false; b.textContent = "✓ Mark delivered";
@@ -638,6 +820,7 @@
       const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Timed out loading orders")), LOAD_TIMEOUT_MS); });
       data = await Promise.race([fetchAll(), timeout]);
       loadedAt = Date.now();
+      if (ADMIN) fillFilters();
       render();
     } catch (err) {
       console.error("[C-Bazaar] Could not load orders:", err);

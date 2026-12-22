@@ -577,8 +577,26 @@
     $(".btn-label", checkoutBtn).textContent = on ? "Placing order…" : "Complete order";
   }
 
+  /* ---------- WhatsApp Business for staff / admin ----------
+     Android  → opens the WhatsApp Business app (com.whatsapp.w4b); if it isn't installed,
+                Android shows its Play Store page (regular WhatsApp is never used).
+     iPhone   → whatsapp:// – iOS has no link that picks WhatsApp Business, so iOS chooses
+                (on staff iPhones keep only WhatsApp Business installed).
+     Computer → wa.me (WhatsApp Web / desktop app). */
+  const UA = navigator.userAgent || "";
+  const IS_ANDROID = /Android/i.test(UA);
+  const IS_IOS = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  function businessLink(phone, text) {
+    const q = `phone=${phone}&text=${encodeURIComponent(text)}`;
+    if (IS_ANDROID) return `intent://send?${q}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end`;
+    if (IS_IOS) return `whatsapp://send?${q}`;
+    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  }
+  const isWebLink = (url) => /^https:/.test(url);
+
   // Open WhatsApp in a new tab/app. Returns false if the browser blocked it.
   function openWhatsApp(url) {
+    if (!isWebLink(url)) { location.href = url; return true; }   // staff: the WhatsApp Business app opens over the page
     const w = window.open(url, "_blank");
     if (!w) return false;
     try { w.opener = null; } catch {}
@@ -644,7 +662,8 @@
     setPlacing(false);
 
     // 2) Send it on WhatsApp
-    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(orderMessage(order))}`;
+    const url = STAFF ? businessLink(WHATSAPP_NUMBER, orderMessage(order))   // staff / admin: WhatsApp Business
+      : `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(orderMessage(order))}`;
     const opened = openWhatsApp(url);
 
     // 3) Empty the cart and show the confirmation
@@ -663,6 +682,7 @@
       : "Now tap the button below and press <b>Send</b> in WhatsApp.";
     const wa = $("#waAgain");
     wa.href = url;
+    if (isWebLink(url)) { wa.target = "_blank"; wa.rel = "noopener"; } else { wa.removeAttribute("target"); wa.removeAttribute("rel"); }
     wa.textContent = opened ? "Open WhatsApp again" : "Send on WhatsApp";
     showView("done");
   }

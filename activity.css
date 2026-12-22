@@ -104,3 +104,31 @@
   .act-table tbody tr { grid-template-areas: "id id" "status status" "date date" "due due" "items items"; }
   .act-table .c-status > .status { justify-self: start; margin: .3rem 0 .1rem; }
 }
+
+/* Phones: every order is its own card, with a gap between orders */
+@media (max-width: 640px) {
+  .act-card { background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+  .act-table tbody { display: grid; gap: .9rem; }
+  .act-table tbody tr,
+  .act-table tbody tr:last-child {
+    background: #fff; border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: 0 6px 18px rgba(16,60,30,.07);
+  }
+  .act-table tbody tr:hover { background: #fff; }
+}
+
+/* Computers / tablets: every order is its own card too (table rows with a gap between) */
+@media (min-width: 641px) {
+  .act-card { background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+  .act-table { border-collapse: separate; border-spacing: 0 .9rem; margin-top: -.6rem; }
+  .act-table th { background: none; border-bottom: 0; padding: .3rem 1.2rem 0; }
+  .act-table tbody tr { filter: drop-shadow(0 6px 14px rgba(16,60,30,.07)); }
+  .act-table tbody td,
+  .act-table tbody tr:last-child td {
+    background: #fff; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  }
+  .act-table tbody td:first-child { border-left: 1px solid var(--line); border-radius: 18px 0 0 18px; }
+  .act-table tbody td:last-child { border-right: 1px solid var(--line); border-radius: 0 18px 18px 0; }
+  .act-table tbody tr:hover { background: none; }
+  .act-table tbody tr:hover td { background: #FBFEF8; }
+}

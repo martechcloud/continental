@@ -316,8 +316,11 @@ body.cart-open { overflow: hidden; }
   .order-page .topbar { padding: 0 12px; }
 }
 
-/* Very small phones (≤350px): the Deals button shows only its icon */
-@media (max-width: 350px) {
-  .nav-btn { width: 42px; padding: 0; justify-content: center; }
+/* Phones: the Daily Deals button shows only its icon (round, like the other top-bar icons);
+   the words stay for screen readers */
+@media (max-width: 640px) {
+  .nav-btn { width: 42px; height: 42px; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; flex: none; }
+  .nav-btn .nav-ico { margin: 0; }
   .nav-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+@media (max-width: 560px) { .nav-btn { width: 40px; height: 40px; } }   /* same size as the other top-bar icons */
