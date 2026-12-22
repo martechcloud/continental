@@ -212,6 +212,27 @@ p { margin: 0 0 1em; }
 #loginBtn.loading .spinner, #otpBtn.loading .spinner { display: block; }
 #loginBtn.loading .arrow, #otpBtn.loading .arrow { display: none; }
 
+/* Digit boxes: 10 for the mobile number, 6 for the SMS code */
+.digits-head { display: flex; align-items: center; gap: .5rem; margin: 0 0 .55rem; font-size: .82rem; font-weight: 600; color: var(--gray); }
+.cc-tag { padding: .12rem .5rem; border-radius: 8px; background: rgba(56,163,74,.1); color: var(--green); font: 700 .85rem "Space Grotesk", monospace; }
+.digits { display: flex; gap: 6px; margin-bottom: .85rem; }
+.digits .dg {
+  flex: 1 1 0; min-width: 0; width: 100%; height: 52px; padding: 0;
+  text-align: center; font: 700 1.25rem "Space Grotesk", monospace; color: var(--ink);
+  background: #fff; border: 1.5px solid rgba(56,163,74,.22); border-radius: 12px;
+  outline: none; caret-color: var(--green); -webkit-appearance: none; appearance: none;
+  transition: border-color .2s, box-shadow .2s, transform .2s, background .2s;
+}
+.digits-phone .dg:nth-child(5) { margin-right: 8px; } /* 98765 43210 */
+.digits .dg:focus { border-color: var(--green); box-shadow: 0 0 0 4px rgba(56,163,74,.15); transform: translateY(-2px); }
+.digits .dg.filled { border-color: rgba(56,163,74,.55); background: #F5FBF3; }
+.digits.ok .dg { border-color: var(--green); background: #EEF8EB; }
+.digits.error .dg { border-color: #E5484D; background: #FFF6F6; }
+.digits.error { animation: shake .4s; }
+.digits-otp { gap: 10px; max-width: 380px; }
+.digits-otp .dg { height: 58px; font-size: 1.5rem; border-radius: 14px; }
+.entry-btn { width: 100%; }
+
 /* SMS code step */
 .entry-title b { color: var(--green); font-family: "Space Grotesk", monospace; font-weight: 700; }
 .otp-field input { letter-spacing: .45em; padding-left: 1.1rem; }
@@ -427,6 +448,11 @@ p { margin: 0 0 1em; }
   .entry { padding: 1rem .9rem .3rem; }
   .entry-row { flex-direction: column; }
   #loginBtn { width: 100%; }
+  .digits { gap: 4px; }
+  .digits .dg { height: 46px; font-size: 1.1rem; border-radius: 9px; }
+  .digits-phone .dg:nth-child(5) { margin-right: 6px; }
+  .digits-otp { gap: 8px; }
+  .digits-otp .dg { height: 54px; font-size: 1.35rem; border-radius: 12px; }
   .stats { gap: .5rem; }
   .stat { padding: .75rem .55rem; }
   .stat span { font-size: .68rem; }
@@ -438,6 +464,12 @@ p { margin: 0 0 1em; }
   .float-card small { display: none; }
   .fc-ico { width: 30px; height: 30px; font-size: 1rem; }
   .contact-actions, .contact-actions .btn { width: 100%; }
+}
+
+@media (max-width: 360px) {
+  .digits { gap: 3px; }
+  .digits .dg { height: 42px; font-size: 1rem; border-radius: 8px; } /* 16px+ so phones don't zoom in */
+  .digits-phone .dg:nth-child(5) { margin-right: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -42,12 +42,7 @@
     <section class="hero" id="home">
       <div class="hero-copy reveal">
         <p class="chip"><span class="dot"></span> B2B Raw Grocery Supplier</p>
-        <h1 class="hero-title">
-          Raw groceries for<br />
-          <span class="grad-text">Chinese kitchens</span>,<br />
-          at the <span class="underline">lowest price</span>.
-        </h1>
-        <p class="hero-sub">Rice, sauces, cornflour, oil and every raw essential — delivered free to your cart, stall or hotel. <strong>Daily Deals. Trusted Delivery.</strong></p>
+        <h1 class="sr-only">C-Bazaar partner login</h1>
 
         <!-- Phone entry -->
         <div class="entry" id="entry">
@@ -55,20 +50,14 @@
 
           <form id="loginForm" class="entry-form" novalidate>
             <p class="entry-title">Tie-up partner? <span>Enter your mobile number to start purchasing.</span></p>
-            <div class="entry-row">
-              <label for="phone" class="sr-only">Mobile number</label>
-              <div class="phone-field" id="phoneField">
-                <span class="cc">+91</span>
-                <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
-                       maxlength="10" placeholder="Mobile number" required aria-describedby="phoneMsg" />
-                <span class="valid-tick" aria-hidden="true">✓</span>
-              </div>
-              <button type="submit" class="btn btn-primary" id="loginBtn" disabled>
+            <p class="digits-head" id="phoneLabel"><span class="cc-tag">+91</span> Mobile number</p>
+            <div class="digits digits-phone" id="phoneField" role="group" aria-labelledby="phoneLabel" aria-describedby="phoneMsg"></div>
+            <input id="phone" name="phone" type="hidden" />
+            <button type="submit" class="btn btn-primary entry-btn" id="loginBtn" disabled>
                 <span class="btn-label">Enter</span>
                 <span class="spinner" aria-hidden="true"></span>
                 <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-              </button>
-            </div>
+            </button>
             <p class="msg" id="phoneMsg" role="status" aria-live="polite"></p>
             <div class="entry-note" id="notPartner" hidden>
               <p><b>You're not a C-Bazaar partner yet.</b> This number isn't in our partner list. To become a tie-up partner, or if you've changed your number, call or WhatsApp us:</p>
@@ -82,19 +71,13 @@
           <!-- Step 2: SMS code -->
           <form id="otpForm" class="entry-form" novalidate hidden>
             <p class="entry-title">Enter the 6-digit code <span>Sent by SMS to <b id="otpSentTo"></b></span></p>
-            <div class="entry-row">
-              <label for="otp" class="sr-only">6-digit code</label>
-              <div class="phone-field otp-field" id="otpField">
-                <input id="otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code"
-                       maxlength="6" placeholder="6-digit code" aria-describedby="otpMsg" />
-                <span class="valid-tick" aria-hidden="true">✓</span>
-              </div>
-              <button type="submit" class="btn btn-primary" id="otpBtn" disabled>
+            <div class="digits digits-otp" id="otpField" role="group" aria-label="6-digit code" aria-describedby="otpMsg"></div>
+            <input id="otp" name="otp" type="hidden" />
+            <button type="submit" class="btn btn-primary entry-btn" id="otpBtn" disabled>
                 <span class="btn-label">Verify</span>
                 <span class="spinner" aria-hidden="true"></span>
                 <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-              </button>
-            </div>
+            </button>
             <p class="msg" id="otpMsg" role="status" aria-live="polite"></p>
             <div class="otp-links">
               <button type="button" class="link-btn" id="resendBtn" disabled>Resend code</button>

@@ -39,6 +39,66 @@
   const resendBtn = $("#resendBtn"), resendTimer = $("#resendTimer"), notPartner = $("#notPartner");
   const headerCta = $("#headerCta");
   const VALID = /^[6-9]\d{9}$/;
+
+  /* ---- Digit boxes ----
+     One box per digit. The typed number is kept in the hidden #phone / #otp
+     field, so the rest of the login code works the same. Supports typing,
+     Backspace, arrow keys, paste ("+91 98765 43210" too) and SMS autofill. */
+  function digitBoxes(group, hidden, n, label, autocomplete) {
+    let value = "";
+    const boxes = Array.from({ length: n }, (_, i) => {
+      const b = document.createElement("input");
+      b.type = "text";
+      b.className = "dg";
+      b.inputMode = "numeric";
+      b.pattern = "[0-9]*";
+      b.autocomplete = i === 0 ? autocomplete : "off";
+      b.setAttribute("aria-label", `${label} digit ${i + 1} of ${n}`);
+      group.appendChild(b);
+      return b;
+    });
+    const at = (i) => boxes[Math.max(0, Math.min(i, n - 1))];
+    function paint() {
+      boxes.forEach((b, i) => { b.value = value[i] || ""; b.classList.toggle("filled", !!value[i]); });
+    }
+    function changed(focusIdx) {
+      paint();
+      if (focusIdx != null) at(focusIdx).focus();
+      hidden.value = value;
+      hidden.dispatchEvent(new Event("input"));
+    }
+    boxes.forEach((b, i) => {
+      b.addEventListener("focus", () => {
+        if (i > value.length) return at(value.length).focus(); // fill from the left
+        b.select();
+      });
+      b.addEventListener("input", (e) => {
+        let typed = e.inputType === "insertText" && /^\d$/.test(e.data || "") ? e.data : b.value.replace(/\D/g, "");
+        if (!typed) { value = value.slice(0, i) + value.slice(i + 1); return changed(i); }
+        if (typed.length > 1) {                       // paste / SMS autofill
+          if (typed.length > n - i) typed = typed.slice(-(n - i)); // drops a leading 91 / 0
+          value = (value.slice(0, i) + typed).slice(0, n);
+          return changed(Math.min(value.length, n - 1));
+        }
+        value = (value.slice(0, i) + typed + value.slice(i + 1)).slice(0, n);
+        changed(i + 1);
+      });
+      b.addEventListener("keydown", (e) => {
+        if (e.key === "Backspace" && !value[i] && i > 0) {
+          e.preventDefault();
+          value = value.slice(0, i - 1) + value.slice(i);
+          changed(i - 1);
+        } else if (e.key === "ArrowLeft" && i > 0) { e.preventDefault(); at(i - 1).focus(); }
+        else if (e.key === "ArrowRight" && i < value.length) { e.preventDefault(); at(i + 1).focus(); }
+      });
+    });
+    return {
+      set(v) { value = String(v || "").replace(/\D/g, "").slice(0, n); paint(); hidden.value = value; },
+      focus(opts) { at(value.length).focus(opts); },
+    };
+  }
+  const phoneBoxes = digitBoxes(field, phone, 10, "Mobile number", "tel-national");
+  const otpBoxes = digitBoxes(otpField, otp, 6, "Code", "one-time-code");
   const pretty = (p) => "+91 " + p.replace(/(\d{5})(\d{5})/, "$1 $2");
 
   let confirmation = null;   // Firebase "code sent" handle
@@ -74,7 +134,6 @@
   }
 
   phone.addEventListener("input", () => {
-    phone.value = phone.value.replace(/\D/g, "").slice(0, 10);
     const ok = VALID.test(phone.value);
     btn.disabled = !ok;
     field.classList.toggle("ok", ok);
@@ -131,13 +190,13 @@
     form.hidden = true;
     otpForm.hidden = false;
     $("#otpSentTo").textContent = pretty(num);
-    otp.value = "";
+    otpBoxes.set("");
     otpBtn.disabled = true;
     otpField.classList.remove("ok", "error");
     otpMsg.className = "msg";
     otpMsg.textContent = "";
     startResendTimer();
-    otp.focus();
+    otpBoxes.focus();
   }
 
   function startResendTimer() {
@@ -155,7 +214,6 @@
   }
 
   otp.addEventListener("input", () => {
-    otp.value = otp.value.replace(/\D/g, "").slice(0, 6);
     const ok = otp.value.length === 6;
     otpBtn.disabled = !ok;
     otpField.classList.toggle("ok", ok);
@@ -198,7 +256,9 @@
       otpField.classList.add("error");
       otpMsg.className = "msg";
       otpMsg.textContent = errorText(err);
-      otp.select();
+      // Wrong / expired code: clear the boxes. Other errors (e.g. no internet): keep it, tap Verify again.
+      if (err && /invalid-verification-code|code-expired/.test(err.code || "")) { otpBoxes.set(""); otpBtn.disabled = true; }
+      otpBoxes.focus();
     }
   });
 
@@ -210,11 +270,11 @@
     try {
       await sendCode(sentTo);
       otpMsg.textContent = "A new code has been sent.";
-      otp.value = "";
+      otpBoxes.set("");
       otpBtn.disabled = true;
       otpField.classList.remove("ok", "error");
       startResendTimer();
-      otp.focus();
+      otpBoxes.focus();
     } catch (err) {
       otpMsg.className = "msg";
       otpMsg.textContent = errorText(err);
@@ -234,7 +294,7 @@
     btn.disabled = !VALID.test(phone.value);
     msg.textContent = "";
     notPartner.hidden = true;
-    phone.focus();
+    phoneBoxes.focus();
   }
   $("#otpChange").addEventListener("click", backToPhone);
 
@@ -242,7 +302,7 @@
     field.classList.remove("ok");
     field.classList.add("error");
     msg.textContent = text;
-    phone.focus();
+    phoneBoxes.focus();
   }
 
   function showWelcome(num) {
@@ -258,6 +318,7 @@
     store.del("cb_user");
     try { const { auth, authMod } = await window.cbFirebase(); await authMod.signOut(auth); } catch {}
     form.reset();
+    phoneBoxes.set("");
     field.classList.remove("ok", "error");
     headerCta.textContent = "Partner Login";
     backToPhone();
@@ -271,7 +332,7 @@
     $("#home").scrollIntoView({ behavior: "smooth" });
     setTimeout(() => {
       entry.classList.remove("pulse"); void entry.offsetWidth; entry.classList.add("pulse");
-      if (!form.hidden) phone.focus({ preventScroll: true });
+      if (!form.hidden) phoneBoxes.focus({ preventScroll: true });
     }, 450);
   }
 
