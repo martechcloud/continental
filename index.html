@@ -9,7 +9,11 @@
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <!-- Start the Firebase downloads while the page loads -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -21,10 +25,9 @@
     <span class="blob b3"></span>
     <div class="grid"></div>
   </div>
-  <canvas id="particles" aria-hidden="true"></canvas>
 
   <header class="topbar" id="topbar">
-    <a href="#home" class="brand"><img src="logo.png" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
+    <a href="#home" class="brand"><img src="logo-web.png" width="615" height="144" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
     <nav class="nav" id="nav">
       <a href="#why">Why Us</a>
       <a href="#serve">Who We Serve</a>
@@ -50,14 +53,20 @@
 
           <form id="loginForm" class="entry-form" novalidate>
             <p class="entry-title">Tie-up partner? <span>Enter your mobile number to start purchasing.</span></p>
-            <p class="digits-head" id="phoneLabel"><span class="cc-tag">+91</span> Mobile number</p>
-            <div class="digits digits-phone" id="phoneField" role="group" aria-labelledby="phoneLabel" aria-describedby="phoneMsg"></div>
-            <input id="phone" name="phone" type="hidden" />
-            <button type="submit" class="btn btn-primary entry-btn" id="loginBtn" disabled>
+            <div class="entry-row">
+              <label for="phone" class="sr-only">Mobile number</label>
+              <div class="phone-field" id="phoneField">
+                <span class="cc">+91</span>
+                <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
+                       maxlength="16" placeholder="Mobile number" required aria-describedby="phoneMsg" />
+                <span class="valid-tick" aria-hidden="true">✓</span>
+              </div>
+              <button type="submit" class="btn btn-primary" id="loginBtn" disabled>
                 <span class="btn-label">Enter</span>
                 <span class="spinner" aria-hidden="true"></span>
                 <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </button>
+              </button>
+            </div>
             <p class="msg" id="phoneMsg" role="status" aria-live="polite"></p>
             <div class="entry-note" id="notPartner" hidden>
               <p><b>You're not a C-Bazaar partner yet.</b> This number isn't in our partner list. To become a tie-up partner, or if you've changed your number, call or WhatsApp us:</p>
@@ -70,8 +79,8 @@
 
           <!-- Step 2: SMS code -->
           <form id="otpForm" class="entry-form" novalidate hidden>
-            <p class="entry-title">Enter the 6-digit code <span>Sent by SMS to <b id="otpSentTo"></b></span></p>
-            <div class="digits digits-otp" id="otpField" role="group" aria-label="6-digit code" aria-describedby="otpMsg"></div>
+            <p class="entry-title">Enter the OTP <span>Your OTP comes as a <b class="otp-hint">6-digit code</b> in an SMS sent to <b id="otpSentTo"></b>. Type the code in the boxes below.</span></p>
+            <div class="digits digits-otp" id="otpField" role="group" aria-label="OTP: 6-digit code from the SMS" aria-describedby="otpMsg"></div>
             <input id="otp" name="otp" type="hidden" />
             <button type="submit" class="btn btn-primary entry-btn" id="otpBtn" disabled>
                 <span class="btn-label">Verify</span>
@@ -90,7 +99,7 @@
           <div class="entry-done" id="entryDone" hidden>
             <span class="done-ico">✓</span>
             <div>
-              <p class="done-title">Welcome, partner <b id="donePhone"></b></p>
+              <p class="done-title">Welcome, <b id="donePhone"></b></p>
               <p class="done-sub">Today's deals are ready for you.</p>
               <div class="done-actions">
                 <a href="order.html" class="btn btn-primary btn-sm">Open Order Page
@@ -247,7 +256,7 @@
   </main>
 
   <footer class="footer">
-    <img src="logo.png" alt="C-Bazaar" class="footer-logo" />
+    <img src="logo-web.png" width="615" height="144" alt="C-Bazaar" class="footer-logo" loading="lazy" />
     <p>Continental Bazaar · B2B Raw Grocery Trading</p>
     <p class="muted small">© <span id="year"></span> Continental Bazaar. Daily Deals, Trusted Delivery.</p>
   </footer>

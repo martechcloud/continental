@@ -15,6 +15,8 @@
   const WHATSAPP_NUMBER = "918983450203";  // orders are sent here on WhatsApp (country code + number)
   const ORDERS_COLLECTION = "orders";       // every order is saved here in Firestore first
   const SAVE_TIMEOUT_MS = 15000;
+  // "Track your order" link in the WhatsApp message (sample address until the site is hosted)
+  const TRACK_URL = "https://martechcloud.github.io/continental/activity.html";
 
   const $ = (s, el = document) => el.querySelector(s);
   // ₹1,000 for whole rupees, ₹37.50 when there are paise
@@ -33,8 +35,32 @@
     return;
   }
   const prettyPhone = user.phone.replace(/(\d{5})(\d{5})/, "$1 $2");
-  $("#partnerPhone").textContent = prettyPhone;
-  $("#menuPhone").textContent = "+91 " + prettyPhone;
+  // Staff / admin (numbers in the "admins" collection) order FOR partners from this page.
+  // The role here is only a hint: firestore() checks it, and the database rules enforce it.
+  const STAFF = user.role === "admin" || user.role === "staff";
+  if (STAFF) {
+    document.body.classList.add("staff-mode");
+    $("#staffTag").textContent = (user.role === "admin" ? "Admin" : "Staff") + " · ordering for partners";
+    $("#staffTag").hidden = false;
+    $("#partnerPick").hidden = false;
+    // Activity links → the staff list of all partner orders
+    document.querySelectorAll('a[href="activity.html"]').forEach((a) => {
+      a.href = "orders.html";
+      if (a.classList.contains("icon-btn")) { a.setAttribute("aria-label", "Partner orders"); a.title = "Partner orders"; }
+    });
+    const actText = (a) => [...a.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+    document.querySelectorAll(".act-link, .am-link").forEach((a) => { const t = actText(a); if (t) t.textContent = " Partner orders "; });
+    const track = [...document.querySelectorAll(".ck-done a.btn-ghost")].find((a) => a.getAttribute("href") === "orders.html");
+    if (track) track.textContent = "See all partner orders";
+  }
+  // Account menu: customer name (partner) / staff name; the number if no name is filled in
+  function showName(name) {
+    const shown = name || "+91 " + prettyPhone;
+    $("#menuPhone").textContent = shown;
+    $("#accountBtn").setAttribute("aria-label", "Account, " + shown);
+  }
+  showName(user.name);
+  let myName = user.name || "";   // confirmed from Firestore below
 
   /* ---------- Account menu (phone number → Log out) ---------- */
   const accountBtn = $("#accountBtn"), accountMenu = $("#accountMenu");
@@ -45,8 +71,7 @@
   accountBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleAccount(); });
   document.addEventListener("click", (e) => { if (!accountMenu.hidden && !e.target.closest("#account")) toggleAccount(false); });
   $("#logoutBtn").addEventListener("click", async () => {
-    try { const fb = await window.cbFirebase(); await fb.authMod.signOut(fb.auth); } catch {}
-    try { localStorage.removeItem("cb_user"); } catch {}
+    await window.cbSignOut();
     location.href = "index.html#home";
   });
   $("#year").textContent = new Date().getFullYear();
@@ -117,33 +142,69 @@
   // Shared Firebase loader (firebase-init.js) → { db, fs, auth, authMod }, only for the logged-in partner
   function firestore() {
     if (!window.cbRequirePartner) return Promise.reject(new SetupError("firebase-init.js is missing."));
-    // Must be logged in with this number AND be in the partners collection (see firebase-init.js)
-    return window.cbRequirePartner(user.phone).then((fb) => fb || leave(), (e) => { throw e && e.setup ? new SetupError(e.message) : e; });
+    // Partner: logged in with this number AND in the partners collection.
+    // Staff: logged in with this number AND in the admins collection (see firebase-init.js).
+    const check = STAFF ? window.cbRequireStaff : window.cbRequirePartner;
+    return check(user.phone).then((fb) => {
+      if (fb) {
+        const n = (fb.partner && fb.partner.name) || (fb.staff && fb.staff.name) || "";
+        if (n !== myName) { myName = n; showName(n); try { localStorage.setItem("cb_user", JSON.stringify({ ...user, name: n })); } catch {} }
+      }
+      return fb;
+    }).then((fb) => fb || leave(), (e) => { throw e && e.setup ? new SetupError(e.message) : e; });
   }
 
+  // Products are fetched at the same time as the partner check (not after it), saving a trip to the server.
+  // The page only shows them once the check has passed.
   async function fetchProducts() {
-    const { db, fs } = await firestore();
-    const snap = await fs.getDocs(fs.collection(db, COLLECTION));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const gate = firestore();
+    const read = window.cbFirebase().then(({ auth, db, fs }) => {
+      const u = auth.currentUser;
+      if (!u || u.phoneNumber !== "+91" + user.phone) return new Promise(() => {}); // gate sends them to the login
+      return fs.getDocs(fs.collection(db, COLLECTION));
+    });
+    read.catch(() => {}); // reported below, after the gate
+    await gate;
+    const snap = await read;
+    return snap.docs.map((d) => {
+      const x = d.data();
+      // only what the page uses (also keeps the saved copy small)
+      return { id: d.id, name: x.name, price: x.price, competitorPrice: x.competitorPrice, volumes: x.volumes,
+               status: x.status, sortOrder: x.sortOrder, imageUrl: x.imageUrl };
+    });
   }
+
+  /* Last product list saved on this device: shown instantly on the next visit,
+     then replaced with the latest from Firestore. Orders always use the latest prices. */
+  const PRODUCTS_KEY = "cb_products";
+  const PRODUCTS_MAX_AGE = 24 * 60 * 60 * 1000;
+  function savedProducts() {
+    try {
+      const c = JSON.parse(localStorage.getItem(PRODUCTS_KEY));
+      if (c && c.phone === user.phone && Date.now() - c.at < PRODUCTS_MAX_AGE && Array.isArray(c.list) && c.list.length) return c.list;
+    } catch {}
+    return null;
+  }
+  const saveProducts = (list) => { try { localStorage.setItem(PRODUCTS_KEY, JSON.stringify({ phone: user.phone, at: Date.now(), list })); } catch {} };
 
   // Saves an order to the "orders" collection (document ID = order ID).
   // Re-saving the same order is safe: it writes the identical document again.
-  let partnerInfo = null; // { id, tradeName } from the partners collection (set when an order is saved)
   async function saveOrder(o) {
-    const { db, fs, partner } = await firestore();
-    partnerInfo = partner;
+    const { db, fs, partner, staff } = await firestore();
+    if (!STAFF) o.partner = { id: partner.id, tradeName: partner.tradeName, phone: user.phone };
+    if (STAFF) o.placedByName = (staff && staff.name) || "";
     const data = {
       orderId: o.id,
-      partnerId: partner.id,       // partner's UID in the partners collection
-      partnerPhone: user.phone,
+      partnerId: o.partner.id,     // partner's UID in the partners collection
+      partnerPhone: o.partner.phone,
       items: o.items,
       itemCount: o.items.length,
       billTotal: o.total,          // bill total in ₹
       status: "order placed",
-      source: "website",
+      source: STAFF ? "staff" : "website",
       createdAt: fs.Timestamp.fromMillis(o.at),
     };
+    if (STAFF) { data.placedBy = user.phone; data.placedByName = o.placedByName; } // which staff member placed it
     let timer;
     const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Timed out saving order")), SAVE_TIMEOUT_MS); });
     try { await Promise.race([fs.setDoc(fs.doc(db, ORDERS_COLLECTION, o.id), data), timeout]); }
@@ -441,6 +502,49 @@
     return `CB-${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${code}`;
   }
 
+  /* --- Staff: partner list for "Order for partner" --- */
+  const partnerSelect = $("#partnerSelect");
+  const partnersById = new Map();
+  let partnersLoaded = false, partnersLoading = null;
+  const PARTNER_PHONE = /^[6-9]\d{9}$/;
+  function loadPartners() {
+    return (partnersLoading ||= (async () => {
+      try {
+        const { db, fs } = await firestore();
+        const snap = await fs.getDocs(fs.collection(db, "partners"));
+        const list = snap.docs.map((d) => {
+          const x = d.data();
+          const phones = Array.isArray(x.phones) ? x.phones.map(String).filter((p) => PARTNER_PHONE.test(p)) : [];
+          return { id: d.id, tradeName: String(x.tradeName || "").trim(), name: String(x.name || "").trim(), phone: phones[0], active: x.active !== false };
+        }).filter((p) => p.active && p.phone)   // only active partners with a number
+          .sort((a, b) => (a.tradeName || a.name).localeCompare(b.tradeName || b.name));
+        partnersById.clear();
+        list.forEach((p) => partnersById.set(p.id, p));
+        const keep = partnerSelect.value;
+        // Partner name (trade name – customer name). Two partners with the same name: last 4 digits added.
+        const label = (p) => p.tradeName || p.name;   // trade name
+        const count = {};
+        list.forEach((p) => { count[label(p)] = (count[label(p)] || 0) + 1; });
+        partnerSelect.replaceChildren(new Option(list.length ? "Select partner…" : "No partners found", ""),
+          ...list.map((p) => new Option(label(p) + (count[label(p)] > 1 ? " (…" + p.phone.slice(-4) + ")" : ""), p.id)));
+        if (partnersById.has(keep)) partnerSelect.value = keep;
+        partnersLoaded = true;
+        return true;
+      } catch (err) {
+        console.error("[C-Bazaar] Could not load partners:", err);
+        partnerSelect.replaceChildren(new Option("Couldn't load partners", ""));
+        return false;
+      } finally {
+        partnersLoading = null;
+      }
+    })());
+  }
+  if (STAFF) {
+    partnerSelect.addEventListener("change", () => { $("#partnerPick").classList.remove("need"); checkoutMsg.textContent = ""; });
+    partnerSelect.addEventListener("focus", () => { if (!partnersLoaded) loadPartners(); });
+    loadPartners();
+  }
+
   /* --- Complete order → WhatsApp --- */
   function orderMessage(o) {
     const when = new Date(o.at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -448,7 +552,8 @@
       "*New order – C-Bazaar*",
       `Order ID: ${o.id}`,
       `Date: ${when}`,
-      `Partner: ${partnerInfo && partnerInfo.tradeName ? partnerInfo.tradeName + " · " : ""}+91 ${prettyPhone}`,
+      `Partner: ${o.partner.tradeName || "+91 " + o.partner.phone.replace(/(\d{5})(\d{5})/, "$1 $2")}`,
+      ...(STAFF ? [`Placed by: ${o.placedByName || "+91 " + prettyPhone} (${user.role === "admin" ? "Admin" : "Staff"})`] : []),
       "",
       "*Items*",
     ];
@@ -456,7 +561,7 @@
       out.push(`${i + 1}. ${it.name}`);
       out.push(`    ${isCount(it.volume) ? "Qty " + it.volume : it.volume}  (${it.rate})  = ${it.price == null ? "price to confirm" : inr(it.price)}`);
     });
-    out.push("", `Items: ${o.items.length}`, "Delivery: FREE", `*Total: ${inr(o.total)}*`);
+    out.push("", `Items: ${o.items.length}`, `*Total: ${inr(o.total)}*`, "", `Track your order: ${TRACK_URL.replace(/^https:\/\//, "")}`); // shown without https:// (shorter; WhatsApp still makes it a link)
     return out.join("\n");
   }
 
@@ -482,14 +587,41 @@
 
   async function completeOrder() {
     if (placing) return;
+    // Showing the saved list? Get the latest prices first, so the order is never placed at old prices
+    if (!fresh) {
+      setPlacing(true);
+      $(".btn-label", checkoutBtn).textContent = "Checking latest prices…";
+      const ok = await load();
+      setPlacing(false);
+      if (!ok) {
+        $(".btn-label", checkoutBtn).textContent = "Try again";
+        checkoutMsg.textContent = "Couldn't get the latest prices. Please check your internet connection and try again.";
+        return;
+      }
+      if (cartWrap.classList.contains("open") && currentView === "cart") renderCart();
+    }
     const s = cartSummary();
     if (!s.lines.length) return;
     checkoutMsg.textContent = "";
+    let forPartner = null;
+    if (STAFF) {
+      if (!partnersLoaded && !(await loadPartners())) {
+        checkoutMsg.textContent = "Couldn't load the partner list. Please check your internet connection and try again.";
+        return;
+      }
+      forPartner = partnersById.get(partnerSelect.value) || null;
+      if (!forPartner) {
+        $("#partnerPick").classList.add("need");
+        checkoutMsg.textContent = "Please select the partner this order is for.";
+        partnerSelect.focus();
+        return;
+      }
+    }
 
     const items = s.lines.map((l) => ({ sku: l.p.id, name: l.p.name, volume: l.v, rate: rateText(l.p, l.v), price: l.price }));
-    const sig = JSON.stringify([items, s.total]);
+    const sig = JSON.stringify([items, s.total, forPartner && forPartner.id]);
     if (!pendingOrder || pendingOrder.sig !== sig || Date.now() - pendingOrder.at > 30 * 60 * 1000) {
-      pendingOrder = { id: newOrderId(), at: Date.now(), sig, items, total: s.total };
+      pendingOrder = { id: newOrderId(), at: Date.now(), sig, items, total: s.total, partner: forPartner };
     }
     const order = pendingOrder;
 
@@ -524,6 +656,8 @@
     updateCartCount();
 
     $("#doneOrderId").textContent = order.id;
+    $("#doneTitle").textContent = STAFF ? "Order placed for " + (order.partner.tradeName || order.partner.name || "partner") : "Your order is placed";
+    if (STAFF) { partnerSelect.value = ""; }  // next order: choose again
     $("#doneText").innerHTML = opened
       ? "WhatsApp has opened with your order details. Tap <b>Send</b> in WhatsApp."
       : "Now tap the button below and press <b>Send</b> in WhatsApp.";
@@ -583,27 +717,54 @@
   }
 
   /* ---------- Load ---------- */
-  async function load() {
-    state.hidden = true;
-    showSkeletons();
-    let timer;
-    try {
-      // Don't leave partners staring at loading cards on a weak network
-      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Timed out loading products")), LOAD_TIMEOUT_MS); });
-      const list = await Promise.race([fetchProducts(), timeout]);
-      clearTimeout(timer);
-      render(list);
-    } catch (err) {
-      clearTimeout(timer);
-      console.error("[C-Bazaar] Could not load products:", err);
-      grid.innerHTML = "";
-      grid.setAttribute("aria-busy", "false");
-      if (err instanceof SetupError) showState("🔌", "Products are not connected yet", err.message);
-      else showState("📶", "Couldn't load products", "Please check your internet connection and try again.", true);
-    }
+  let fresh = false;      // true once the latest list from Firestore is on screen
+  let shownJSON = "";     // what's on screen, so an unchanged list isn't redrawn
+  let loadingNow = null;
+
+  function show(list) {
+    const json = JSON.stringify(list);
+    if (json === shownJSON) return;
+    shownJSON = json;
+    render(list);
+    if (cartWrap.classList.contains("open") && currentView === "cart") renderCart();
   }
 
-  $("#retryBtn").addEventListener("click", load);
+  // Returns true when the latest products are on screen
+  function load() {
+    return (loadingNow ||= (async () => {
+      const showingSaved = !!shownJSON;
+      if (!showingSaved) { state.hidden = true; showSkeletons(); }
+      let timer;
+      try {
+        // Don't leave partners staring at loading cards on a weak network
+        const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Timed out loading products")), LOAD_TIMEOUT_MS); });
+        const list = await Promise.race([fetchProducts(), timeout]);
+        fresh = true;
+        show(list);
+        saveProducts(list);
+        return true;
+      } catch (err) {
+        console.error("[C-Bazaar] Could not load products:", err);
+        if (showingSaved) {           // keep the saved list on screen
+          if (err instanceof SetupError) showState("🔌", "Products are not connected yet", err.message);
+          else toast("Couldn't refresh prices. Showing the last saved list.");
+          return false;
+        }
+        grid.innerHTML = "";
+        grid.setAttribute("aria-busy", "false");
+        if (err instanceof SetupError) showState("🔌", "Products are not connected yet", err.message);
+        else showState("📶", "Couldn't load products", "Please check your internet connection and try again.", true);
+        return false;
+      } finally {
+        clearTimeout(timer);
+        loadingNow = null;
+      }
+    })());
+  }
+
+  $("#retryBtn").addEventListener("click", () => load());
   updateCartCount();
-  load();
+  const saved = savedProducts();
+  if (saved) show(saved);   // instant: last list on this device
+  load();                   // then the latest from Firestore
 })();

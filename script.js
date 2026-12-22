@@ -8,6 +8,7 @@
      PURCHASE_URL: the order page partners go to after logging in.
      Login = 6-digit SMS code (Firebase), then the number must be in the "partners" collection. */
   const PURCHASE_URL = "order.html";
+  const STAFF_URL = "order.html";   // admins + staff (numbers in the "admins" collection) order for partners there
   const SMS_RESEND_SECONDS = 30;
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -40,9 +41,9 @@
   const headerCta = $("#headerCta");
   const VALID = /^[6-9]\d{9}$/;
 
-  /* ---- Digit boxes ----
-     One box per digit. The typed number is kept in the hidden #phone / #otp
-     field, so the rest of the login code works the same. Supports typing,
+  /* ---- OTP digit boxes ----
+     One box per digit. The typed code is kept in the hidden #otp field,
+     so the rest of the login code works the same. Supports typing,
      Backspace, arrow keys, paste ("+91 98765 43210" too) and SMS autofill. */
   function digitBoxes(group, hidden, n, label, autocomplete) {
     let value = "";
@@ -97,7 +98,6 @@
       focus(opts) { at(value.length).focus(opts); },
     };
   }
-  const phoneBoxes = digitBoxes(field, phone, 10, "Mobile number", "tel-national");
   const otpBoxes = digitBoxes(otpField, otp, 6, "Code", "one-time-code");
   const pretty = (p) => "+91 " + p.replace(/(\d{5})(\d{5})/, "$1 $2");
 
@@ -134,6 +134,9 @@
   }
 
   phone.addEventListener("input", () => {
+    let v = phone.value.replace(/\D/g, "");
+    if (v.length > 10) v = v.replace(/^(91|0)/, ""); // pasted "+91 98765 43210" or "098765…"
+    phone.value = v.slice(0, 10);
     const ok = VALID.test(phone.value);
     btn.disabled = !ok;
     field.classList.toggle("ok", ok);
@@ -173,7 +176,7 @@
   }
 
   async function sendCode(num) {
-    const { auth, authMod } = await window.cbFirebase();
+    const { auth, authMod } = await window.cbAuth(); // login only: the database library isn't needed yet
     resetVerifier(); // a fresh check for every SMS (also for Resend)
     verifier = new authMod.RecaptchaVerifier(auth, "recaptcha", { size: "invisible" });
     try {
@@ -197,6 +200,7 @@
     otpMsg.textContent = "";
     startResendTimer();
     otpBoxes.focus();
+    window.cbFirebase().catch(() => {}); // download the database library while the SMS arrives
   }
 
   function startResendTimer() {
@@ -235,9 +239,21 @@
       if (!u || u.phoneNumber !== "+91" + sentTo) u = (await confirmation.confirm(code)).user;
       const num = String(u.phoneNumber || "").replace(/^\+91/, "");
 
-      // Logged in → is this number in the partners collection?
-      $(".btn-label", otpBtn).textContent = "Checking partner…";
-      const partner = await window.cbFindPartner(fb);
+      // Logged in → staff/admin? partner? (both checked at the same time)
+      $(".btn-label", otpBtn).textContent = "Checking…";
+      const staffCheck = window.cbFindStaff(fb).catch((e) => {
+        // e.g. database rules not updated yet: carry on as a partner login
+        console.warn("[C-Bazaar] Staff check failed:", e && e.code);
+        return null;
+      });
+      const [staff, partner] = await Promise.all([staffCheck, window.cbFindPartner(fb)]);
+      if (staff) {
+        store.set("cb_user", { phone: num, role: staff.role, name: staff.name, at: Date.now() });
+        clearInterval(resendT);
+        $(".btn-label", otpBtn).textContent = "Logged in ✓";
+        window.location.href = STAFF_URL;
+        return;
+      }
       if (!partner) {
         await fb.authMod.signOut(fb.auth);
         store.del("cb_user");
@@ -245,7 +261,7 @@
         showNotPartner();
         return;
       }
-      store.set("cb_user", { phone: num, partnerId: partner.id, tradeName: partner.tradeName, at: Date.now() });
+      store.set("cb_user", { phone: num, partnerId: partner.id, tradeName: partner.tradeName, name: partner.name, at: Date.now() });
       clearInterval(resendT);
       $(".btn-label", otpBtn).textContent = "Logged in ✓";
       window.location.href = PURCHASE_URL;
@@ -294,7 +310,7 @@
     btn.disabled = !VALID.test(phone.value);
     msg.textContent = "";
     notPartner.hidden = true;
-    phoneBoxes.focus();
+    phone.focus();
   }
   $("#otpChange").addEventListener("click", backToPhone);
 
@@ -302,23 +318,28 @@
     field.classList.remove("ok");
     field.classList.add("error");
     msg.textContent = text;
-    phoneBoxes.focus();
+    phone.focus();
   }
 
   function showWelcome(num) {
     form.hidden = true;
     otpForm.hidden = true;
     done.hidden = false;
-    $("#donePhone").textContent = pretty(num);
-    headerCta.textContent = "✓ " + pretty(num).slice(4);
+    const who = (store.get("cb_user", {}) || {}).name;   // customer name (partner) / staff name
+    $("#donePhone").textContent = who || pretty(num);
+    const role = (store.get("cb_user", {}) || {}).role;
+    if (role === "admin" || role === "staff") {   // a hint only: the staff page checks again
+      $(".done-title").firstChild.textContent = "Welcome back ";
+      $(".done-sub").textContent = "Place orders for your partners.";
+      $(".done-actions a").href = STAFF_URL;
+    }
+    headerCta.textContent = "✓ " + (who || pretty(num).slice(4));
   }
 
   // "Use a different number": log out of Firebase on this device
   $("#changeNumber").addEventListener("click", async () => {
-    store.del("cb_user");
-    try { const { auth, authMod } = await window.cbFirebase(); await authMod.signOut(auth); } catch {}
+    await window.cbSignOut();
     form.reset();
-    phoneBoxes.set("");
     field.classList.remove("ok", "error");
     headerCta.textContent = "Partner Login";
     backToPhone();
@@ -332,7 +353,7 @@
     $("#home").scrollIntoView({ behavior: "smooth" });
     setTimeout(() => {
       entry.classList.remove("pulse"); void entry.offsetWidth; entry.classList.add("pulse");
-      if (!form.hidden) phoneBoxes.focus({ preventScroll: true });
+      if (!form.hidden) phone.focus({ preventScroll: true });
     }, 450);
   }
 
@@ -401,56 +422,14 @@
     card.addEventListener("pointerleave", () => { card.style.transform = ""; });
   });
 
-  /* ================= PARTICLES ================= */
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const cvs = $("#particles"), ctx = cvs.getContext("2d");
-  let W, H, pts = [];
-  function sizeCanvas() {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    W = innerWidth; H = innerHeight;
-    cvs.width = W * dpr; cvs.height = H * dpr;
-    cvs.style.width = W + "px"; cvs.style.height = H + "px";
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(70, (W * H) / 22000));
-    const cols = ["56,163,74", "141,198,63", "251,204,6"];
-    pts = Array.from({ length: n }, () => ({
-      x: Math.random() * W, y: Math.random() * H,
-      vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35,
-      r: Math.random() * 2 + 1, c: cols[(Math.random() * 3) | 0],
-    }));
-  }
-  function draw() {
-    ctx.clearRect(0, 0, W, H);
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i];
-      p.x += p.vx; p.y += p.vy;
-      if (p.x < 0 || p.x > W) p.vx *= -1;
-      if (p.y < 0 || p.y > H) p.vy *= -1;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${p.c},.55)`; ctx.fill();
-      for (let j = i + 1; j < pts.length; j++) {
-        const q = pts[j], dx = p.x - q.x, dy = p.y - q.y, d = dx * dx + dy * dy;
-        if (d < 12000) {
-          ctx.strokeStyle = `rgba(56,163,74,${0.14 * (1 - d / 12000)})`;
-          ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
-        }
-      }
-    }
-    requestAnimationFrame(draw);
-  }
-  sizeCanvas();
-  addEventListener("resize", sizeCanvas);
-  if (!reduce) requestAnimationFrame(draw);
-
   /* ================= INIT ================= */
   $("#year").textContent = new Date().getFullYear();
   // Sent back from the order/activity page because the number is no longer a partner
   try { if (sessionStorage.getItem("cb_not_partner")) { sessionStorage.removeItem("cb_not_partner"); showNotPartner(); } } catch {}
   startCounters();
   // Already logged in on this device? Show the welcome box instead of the login.
-  if (window.cbFirebase) {
-    window.cbFirebase().then(({ auth }) => {
+  if (window.cbAuth) {
+    window.cbAuth().then(({ auth }) => {
       const num = String((auth.currentUser && auth.currentUser.phoneNumber) || "").replace(/^\+91/, "");
       if (VALID.test(num)) {
         const saved = store.get("cb_user", {});

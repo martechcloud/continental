@@ -1,9 +1,10 @@
 /* =========================================================
    C-Bazaar – Activity page
    Shows the logged-in partner's orders that are not completed yet:
-   Order ID, date, items and status. Orders are looked up by the
-   partner's verified phone number (Firebase login), so they show
-   on any device. The database rules only return a partner's own orders.
+   Order ID, date, items and status. Orders are looked up by PARTNER ID,
+   so a partner sees all their orders whichever of their numbers they log
+   in with (including orders staff placed for them). The database rules
+   only return a partner's own orders.
    ========================================================= */
 (() => {
   "use strict";
@@ -31,9 +32,15 @@
     location.replace("index.html#home");
     return;
   }
+  if (user.role === "admin" || user.role === "staff") { location.replace("orders.html"); return; } // staff: all partner orders
   const prettyPhone = user.phone.replace(/(\d{5})(\d{5})/, "$1 $2");
-  $("#partnerPhone").textContent = prettyPhone;
-  $("#menuPhone").textContent = "+91 " + prettyPhone;
+  // Account menu: the partner's customer name (the number if no name is filled in)
+  function showName(name) {
+    const shown = name || "+91 " + prettyPhone;
+    $("#menuPhone").textContent = shown;
+    $("#accountBtn").setAttribute("aria-label", "Account, " + shown);
+  }
+  showName(user.name);
   $("#year").textContent = new Date().getFullYear();
 
   /* ---------- Account menu ---------- */
@@ -48,8 +55,7 @@
     if (e.key === "Escape" && !accountMenu.hidden) { toggleAccount(false); accountBtn.focus(); }
   });
   $("#logoutBtn").addEventListener("click", async () => {
-    try { const fb = await window.cbFirebase(); await fb.authMod.signOut(fb.auth); } catch {}
-    try { localStorage.removeItem("cb_user"); } catch {}
+    await window.cbSignOut();
     location.href = "index.html#home";
   });
 
@@ -63,27 +69,41 @@
   function firestore() {
     if (!window.cbRequirePartner) return Promise.reject(new SetupError("firebase-init.js is missing."));
     // Must be logged in with this number AND be in the partners collection (see firebase-init.js)
-    return window.cbRequirePartner(user.phone).then((fb) => fb || leave(), (e) => { throw e && e.setup ? new SetupError(e.message) : e; });
+    return window.cbRequirePartner(user.phone).then((fb) => {
+      if (fb && fb.partner && fb.partner.name !== user.name) {
+        showName(fb.partner.name);
+        try { localStorage.setItem("cb_user", JSON.stringify({ ...user, name: fb.partner.name })); } catch {}
+      }
+      return fb;
+    }).then((fb) => fb || leave(), (e) => { throw e && e.setup ? new SetupError(e.message) : e; });
   }
 
-  // This partner's orders. Filtered by phone only (no Firestore index needed);
-  // sorted newest-first on the page.
+  // All orders of this partner account – by partner ID only, whichever of the
+  // partner's numbers is logged in. Starts with the saved partner ID (in parallel
+  // with the partner check); asks again if the check finds a different ID.
   async function fetchOrders() {
-    const { db, fs } = await firestore();
-    const q = fs.query(
-      fs.collection(db, ORDERS_COLLECTION),
-      fs.where("partnerPhone", "==", user.phone),
-      fs.limit(MAX_ORDERS),
-    );
-    const snap = await fs.getDocs(q);
-    return snap.docs.map((doc) => {
+    const gate = firestore();
+    const byId = (id) => window.cbFirebase().then(({ auth, db, fs }) => {
+      const u = auth.currentUser;
+      if (!u || u.phoneNumber !== "+91" + user.phone) return new Promise(() => {}); // gate sends them to the login
+      return fs.getDocs(fs.query(fs.collection(db, ORDERS_COLLECTION), fs.where("partnerId", "==", id), fs.limit(MAX_ORDERS)));
+    });
+    const early = user.partnerId ? byId(String(user.partnerId)) : null;
+    if (early) early.catch(() => {}); // reported below, after the gate
+    const { partner } = await gate;
+    const snap = await (early && String(user.partnerId) === String(partner.id) ? early : byId(String(partner.id)));
+    const docs = new Map(snap.docs.map((doc) => [doc.id, doc]));
+    return [...docs.values()].map((doc) => {
       const d = doc.data();
       return {
         id: doc.id,
         at: d.createdAt && typeof d.createdAt.toMillis === "function" ? d.createdAt.toMillis() : 0,
         items: Array.isArray(d.items) ? d.items : [],
+        originalItems: Array.isArray(d.originalItems) ? d.originalItems : null,   // set when C-Bazaar changed quantities
         billTotal: typeof d.billTotal === "number" ? d.billTotal : null,
+        originalBillTotal: typeof d.originalBillTotal === "number" ? d.originalBillTotal : null,
         status: d.status,
+        paidAmount: typeof d.paidAmount === "number" ? d.paidAmount : null,
       };
     });
   }
@@ -92,10 +112,23 @@
   const qtyText = (v) => (/^\d+$/.test(String(v ?? "").trim()) ? "Qty " + v : String(v ?? ""));
   const dateText = (ms) => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
   const statusLabel = (s) => { const t = String(s ?? "").trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : "—"; };
+  // What's still to pay: partial payment → bill − paid; payment pending → the whole bill
+  function dueHtml(r) {
+    const t = norm(r.status);
+    if (typeof r.billTotal !== "number") return "";
+    if (t === "partial payment" && typeof r.paidAmount === "number")
+      return `<span class="a-due">Paid ${esc(inr(r.paidAmount))} · <b>Pending ${esc(inr(Math.max(0, Math.round((r.billTotal - r.paidAmount) * 100) / 100)))}</b></span>`;
+    if (t === "payment pending") return `<span class="a-due"><b>Pending ${esc(inr(r.billTotal))}</b></span>`;
+    return "";
+  }
   function statusClass(s) {
     const t = norm(s);
     if (!t) return "s-unknown";
     if (/cancel|reject|fail/.test(t)) return "s-cancel";
+    if (/partial/.test(t)) return "s-partial";
+    if (/payment/.test(t)) return "s-pending";
+    if (/complete/.test(t)) return "s-complete";
+    if (/deliver/.test(t)) return "s-done";
     if (/placed|received|new|pending/.test(t)) return "s-placed";
     return "s-moving"; // confirmed, packed, dispatched, out for delivery…
   }
@@ -122,8 +155,12 @@
     if (kind === "done") $("#actCount").textContent = "";
   }
 
-  function itemLi(it) {
-    return `<li><span class="a-name">${esc(it && it.name)}</span> <span class="a-qty">${esc(qtyText(it && it.volume))}</span></li>`;
+  // "5kg (ordered 10kg)" / "Not available" when C-Bazaar changed a quantity
+  function itemLi(it, orig, added) {
+    const zero = /^0+(\.0+)?\s*[a-zA-Z]*$/.test(String(it && it.volume || "").trim());
+    const changed = orig && it && orig.volume !== it.volume;
+    const qty = zero ? `<span class="a-na">Not available</span>` : `<span class="a-qty">${esc(qtyText(it && it.volume))}</span>`;
+    return `<li><span class="a-name">${esc(it && it.name)}</span> ${qty}${changed ? ` <span class="a-was">(ordered ${esc(qtyText(orig.volume))})</span>` : ""}${added ? ` <span class="a-was">(added by C-Bazaar)</span>` : ""}</li>`;
   }
 
   function render(rows) {
@@ -134,6 +171,8 @@
     rowsEl.innerHTML = rows.map((r) => {
       const items = Array.isArray(r.items) ? r.items : [];
       const first = items.slice(0, ITEMS_PREVIEW), rest = items.slice(ITEMS_PREVIEW);
+      const orig = r.originalItems || [];
+      const li = (it, i) => itemLi(it, orig[i], !!r.originalItems && i >= orig.length);
       const summary = items.length
         ? `${items.length} item${items.length === 1 ? "" : "s"}${typeof r.billTotal === "number" ? " · " + inr(r.billTotal) : ""}`
         : "—";
@@ -143,10 +182,11 @@
           <td class="c-date">${r.at ? esc(dateText(r.at)) : "—"}</td>
           <td class="c-items">
             <p class="a-sum">${esc(summary)}</p>
-            ${first.length ? `<ul class="a-items">${first.map(itemLi).join("")}</ul>` : ""}
-            ${rest.length ? `<details class="a-more"><summary>+ ${rest.length} more</summary><ul class="a-items">${rest.map(itemLi).join("")}</ul></details>` : ""}
+            ${first.length ? `<ul class="a-items">${first.map((it, i) => li(it, i)).join("")}</ul>` : ""}
+            ${rest.length ? `<details class="a-more"><summary>+ ${rest.length} more</summary><ul class="a-items">${rest.map((it, i) => li(it, i + ITEMS_PREVIEW)).join("")}</ul></details>` : ""}
+            ${r.originalItems ? `<span class="a-edited">Updated by C-Bazaar${r.originalBillTotal != null && r.originalBillTotal !== r.billTotal ? " · was " + esc(inr(r.originalBillTotal)) : ""}</span>` : ""}
           </td>
-          <td class="c-status"><span class="status ${statusClass(r.status)}">${esc(statusLabel(r.status))}</span></td>
+          <td class="c-status"><span class="status ${statusClass(r.status)}">${esc(statusLabel(r.status))}</span>${dueHtml(r)}</td>
         </tr>`;
     }).join("");
   }

@@ -9,7 +9,14 @@
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <!-- Start the Firebase downloads while the page loads -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="dns-prefetch" href="https://securetoken.googleapis.com" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="order.css" />
   <link rel="stylesheet" href="activity.css" />
@@ -23,13 +30,14 @@
   </div>
 
   <header class="topbar">
-    <a href="index.html" class="brand"><img src="logo.png" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
+    <a href="index.html" class="brand"><img src="logo-web.png" width="615" height="144" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
     <div class="top-actions">
+      <a class="icon-btn is-current" href="activity.html" aria-label="Order activity" title="Order activity" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+      </a>
       <div class="account" id="account">
-        <button type="button" class="partner-chip" id="accountBtn" aria-haspopup="true" aria-expanded="false" aria-controls="accountMenu">
-          <span class="partner-dot">✓</span>
-          <span class="partner-num"><span class="cc-prefix">+91 </span><span id="partnerPhone"></span></span>
-          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        <button type="button" class="icon-btn" id="accountBtn" aria-label="Account" title="Account" aria-haspopup="true" aria-expanded="false" aria-controls="accountMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg>
         </button>
         <div class="account-menu" id="accountMenu" hidden>
           <p class="am-label">Logged in as</p>
@@ -88,7 +96,7 @@
   </main>
 
   <footer class="footer">
-    <img src="logo.png" alt="C-Bazaar" class="footer-logo" />
+    <img src="logo-web.png" width="615" height="144" alt="C-Bazaar" class="footer-logo" loading="lazy" />
     <p>Continental Bazaar · B2B Raw Grocery Trading</p>
     <p class="muted small">© <span id="year"></span> Continental Bazaar. Daily Deals, Trusted Delivery.</p>
   </footer>

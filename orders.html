@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#38A34A" />
+  <meta name="robots" content="noindex" />
+  <title>Partner orders | C-Bazaar</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <!-- Start the Firebase downloads while the page loads -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="dns-prefetch" href="https://securetoken.googleapis.com" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="order.css" />
+  <link rel="stylesheet" href="activity.css" />
+  <link rel="stylesheet" href="orders.css" />
+</head>
+<body class="order-page activity-page orders-page">
+
+  <div class="bg" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <div class="grid"></div>
+  </div>
+
+  <header class="topbar">
+    <a href="index.html" class="brand"><img src="logo-web.png" width="615" height="144" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
+    <div class="top-actions">
+      <a class="icon-btn is-current" href="orders.html" aria-label="Partner orders" title="Partner orders" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+      </a>
+      <div class="account" id="account">
+        <button type="button" class="icon-btn" id="accountBtn" aria-label="Account" title="Account" aria-haspopup="true" aria-expanded="false" aria-controls="accountMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg>
+        </button>
+        <div class="account-menu" id="accountMenu" hidden>
+          <p class="am-label">Logged in as <span id="menuRole">staff</span></p>
+          <p class="am-phone" id="menuPhone"></p>
+          <a class="am-link" href="order.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9.5 20v-5.5h5V20"/></svg>
+            Daily Deals
+          </a>
+          <button type="button" class="am-logout" id="logoutBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>
+            Log out
+          </button>
+        </div>
+      </div>
+      <a class="btn btn-primary btn-sm nav-btn" href="order.html">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9.5 20v-5.5h5V20"/></svg>
+        <span><span class="hide-sm">Daily </span>Deals</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="order-main act-main">
+    <section class="order-head">
+      <h1>Partner <span class="grad-text">orders</span></h1>
+      <p class="staff-tag" id="staffTag">Staff</p>
+    </section>
+
+    <div class="ord-tabs" role="tablist" aria-label="Order status">
+      <button type="button" role="tab" class="ord-tab" id="tabPlaced" aria-selected="true" aria-controls="actCard">Order placed <b id="countPlaced">–</b></button>
+      <button type="button" role="tab" class="ord-tab" id="tabDelivered" aria-selected="false" aria-controls="actCard">Delivered <small>today &amp; yesterday</small> <b id="countDelivered">–</b></button>
+    </div>
+
+    <div class="act-tools" id="actTools" hidden>
+      <p class="act-count" id="actCount"></p>
+      <button type="button" class="btn btn-ghost btn-sm" id="refreshBtn">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5"/></svg>
+        Refresh
+      </button>
+    </div>
+
+    <div class="act-card" id="actCard" role="tabpanel" hidden>
+      <table class="act-table ord-table">
+        <caption class="sr-only" id="tableCaption">Orders</caption>
+        <thead>
+          <tr><th scope="col">Order ID</th><th scope="col" id="dateHead">Placed</th><th scope="col">Partner</th><th scope="col">Items</th><th scope="col">Status</th></tr>
+        </thead>
+        <tbody id="actRows"></tbody>
+      </table>
+    </div>
+
+    <div class="state" id="state" aria-live="polite">
+      <div class="act-spinner" id="stateSpin" aria-hidden="true"></div>
+      <p class="state-ico" id="stateIco" hidden></p>
+      <h2 id="stateTitle">Loading orders…</h2>
+      <p class="muted" id="stateText"></p>
+      <button type="button" class="btn btn-primary btn-sm" id="retryBtn" hidden>Try again</button>
+    </div>
+
+    <p class="muted small act-note">Staff can change an order only from <b>Order placed</b> to <b>Order delivered</b>.</p>
+  </main>
+
+  <!-- Edit item quantities (staff) -->
+  <div class="ed-wrap" id="edWrap" hidden>
+    <div class="ed-scrim" data-close></div>
+    <section class="ed-box" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+      <header class="ed-head">
+        <div>
+          <h2 id="edTitle">Edit items</h2>
+          <p class="muted" id="edSub"></p>
+        </div>
+        <button type="button" class="ed-x" data-close aria-label="Close">×</button>
+      </header>
+      <p class="ed-note">Tap a quantity to change it. Tap <b>0 · Not available</b> if you don't have it. Items in the bill can't be removed.</p>
+      <div class="ed-scroll">
+      <ul class="ed-list" id="edList"></ul>
+      <div class="ed-addbar">
+        <button type="button" class="btn btn-ghost btn-sm ed-add" id="edAdd">+ Add item</button>
+        <div class="ed-picker" id="edPicker" hidden>
+          <div class="ed-picker-head"><b>Add an item</b><button type="button" class="link-btn" id="edPickClose">Close</button></div>
+          <ul class="ed-picklist" id="edPickList"></ul>
+        </div>
+      </div>
+      </div>
+      <footer class="ed-foot">
+        <div class="ed-total"><span>New total</span><b id="edTotal"></b></div>
+        <p class="ed-old muted" id="edOld"></p>
+        <p class="msg" id="edMsg" role="status" aria-live="polite"></p>
+        <div class="ed-actions">
+          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+          <button type="button" class="btn btn-primary" id="edSave">Save changes</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <footer class="footer">
+    <img src="logo-web.png" width="615" height="144" alt="C-Bazaar" class="footer-logo" loading="lazy" />
+    <p>Continental Bazaar · B2B Raw Grocery Trading</p>
+    <p class="muted small">© <span id="year"></span> Continental Bazaar. Daily Deals, Trusted Delivery.</p>
+  </footer>
+
+  <script src="firebase-config.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="orders.js"></script>
+</body>
+</html>
