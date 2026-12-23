@@ -324,3 +324,34 @@ body.cart-open { overflow: hidden; }
   .nav-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media (max-width: 560px) { .nav-btn { width: 40px; height: 40px; } }   /* same size as the other top-bar icons */
+
+/* Pending bills popup (partners) */
+.due-wrap { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 1.2rem; }
+.due-wrap[hidden] { display: none; }
+.due-scrim { position: absolute; inset: 0; background: rgba(22,32,26,.55); backdrop-filter: blur(3px); }
+.due-box { position: relative; width: min(400px, 100%); background: #fff; border-radius: 22px; padding: 1.6rem 1.4rem 1.3rem; text-align: center; box-shadow: 0 30px 60px -20px rgba(0,0,0,.4); animation: dueIn .25s ease-out; }
+.due-ico { width: 58px; height: 58px; margin: 0 auto .7rem; border-radius: 50%; display: grid; place-items: center; font: 700 1.6rem "Space Grotesk", sans-serif; color: #B45309; background: #FFFBEB; border: 2px solid #FDE68A; }
+.due-box h2 { margin: 0 0 .4rem; font-size: 1.2rem; }
+.due-box p { margin: 0 0 1.2rem; color: var(--gray); line-height: 1.5; }
+.due-btn { width: 100%; min-height: 48px; justify-content: center; }
+@keyframes dueIn { from { transform: translateY(12px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .due-box { animation: none; } }
+
+/* Popup ad (partners) */
+.ad-box { padding-top: 1.3rem; }
+.ad-x { position: absolute; top: .5rem; right: .6rem; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #F4F4F5; font-size: 1.3rem; line-height: 1; cursor: pointer; color: var(--gray); }
+.ad-box .adc-img { display: block; width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px; background: #F1F5EE; margin: .4rem 0 .7rem; }
+.ad-box .adc-img[hidden] { display: none; }
+.adc-badge { display: inline-block; padding: .22rem .65rem; border-radius: 999px; font-size: .74rem; font-weight: 700; background: #F3FAF0; color: var(--green); }
+.adc-drop { background: #FEF2F2; color: #DC2626; }
+.adc-offer { background: #FFFBEB; color: #B45309; }
+.adc-update { background: #EFF6FF; color: #2563EB; }
+.ad-box h2 { margin: .55rem 0 .35rem; }
+.ad-box .adc-msg { margin: 0 0 .6rem; white-space: pre-line; }
+.ad-box .adc-msg[hidden] { display: none; }
+.adc-price { margin: 0 0 1rem; display: flex; justify-content: center; align-items: baseline; gap: .55rem; }
+.adc-price[hidden] { display: none; }
+.adc-price b { font: 700 1.5rem "Space Grotesk", monospace; color: var(--green); }
+.adc-price s { color: var(--gray); font-size: 1rem; }
+.ad-actions { display: grid; gap: .5rem; }
+.ad-actions .btn[hidden] { display: none; }

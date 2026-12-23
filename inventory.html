@@ -59,6 +59,14 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>
             Inventory Master
           </a>
+          <a class="am-link" href="reports.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17V11M11 17V6.5M15.5 17v-4M20 17V8.5"/></svg>
+            Reports
+          </a>
+          <a class="am-link" href="settings.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/></svg>
+            Settings
+          </a>
           <a class="am-link" href="order.html">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9.5 20v-5.5h5V20"/></svg>
             Daily Deals
@@ -110,7 +118,7 @@
       <button type="button" class="btn btn-primary btn-sm" id="retryBtn" hidden>Try again</button>
     </div>
 
-    <p class="muted small act-note">Changes show on the Daily Deals page straight away. <b>Hidden</b> products don't show to partners. Prices for weight tags (e.g. 300g) are worked out from the pack size at the end of the name (e.g. "… - 100g"). The SKU and the picture can't be changed here.</p>
+    <p class="muted small act-note">Changes show on the Daily Deals page straight away. <b>Hidden</b> products don't show to partners. Prices for weight tags (e.g. 300g) are worked out from the pack size at the end of the name (e.g. "… - 100g"). Stock changes only with <b>＋ Add</b> (purchase), <b>－ Remove</b> (wastage / shelf difference) and deliveries – each one is logged. The SKU can't be changed.</p>
   </main>
 
   <!-- Edit a product -->
@@ -139,11 +147,11 @@
           <small class="pf-err" data-err="photo"></small>
         </div>
         <div class="inv-stockbox">
-          <label class="pf-field" for="pfStock">
-            <span>Quantity in stock <i aria-hidden="true">*</i> <small class="inv-unit" id="pfStockUnit"></small></span>
-            <input id="pfStock" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="e.g. 250" />
-            <small class="pf-err" data-err="stock"></small>
-          </label>
+          <div class="pf-field">
+            <span>Quantity in stock <small class="inv-unit" id="pfStockUnit"></small></span>
+            <p class="inv-stocknow" id="pfStockNow"></p>
+            <small class="pf-hint" id="pfStockHint">Changes only with ＋ Add (purchase) or － Remove (wastage / shelf difference), so every change is logged.</small>
+          </div>
         </div>
         <label class="pf-field" for="pfName">
           <span>Product name <i aria-hidden="true">*</i></span>

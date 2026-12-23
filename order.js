@@ -54,7 +54,7 @@
     if (track) track.textContent = "See all partner orders";
     if (user.role === "admin") addPartnersLink();
   }
-  // Admin: "Partners", "Users" and "Inventory Master" pages in the account menu
+  // Admin: "Partners", "Users", "Inventory Master", "Reports" and "Settings" pages in the account menu
   function addPartnersLink() {
     const menu = document.getElementById("accountMenu");
     if (!menu || menu.querySelector('a[href="partners.html"]')) return;
@@ -72,6 +72,14 @@
     inv.className = "am-link"; inv.href = "inventory.html";
     inv.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg> Inventory Master ';
     u.after(inv);
+    const rp = document.createElement("a");
+    rp.className = "am-link"; rp.href = "reports.html";
+    rp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17V11M11 17V6.5M15.5 17v-4M20 17V8.5"/></svg> Reports ';
+    inv.after(rp);
+    const st = document.createElement("a");
+    st.className = "am-link"; st.href = "settings.html";
+    st.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/></svg> Settings ';
+    rp.after(st);
   }
   // Account menu: customer name (partner) / staff name; the number if no name is filled in
   function showName(name) {
@@ -832,9 +840,94 @@
     })());
   }
 
+  /* ---------- Partners: pending bills alert (admin Settings → settings/app) ---------- */
+  // Pending = "payment pending" bills + the unpaid part of "partial payment" bills (as on the
+  // Activity page). Above the admin's limit → popup once each time Daily Deals opens.
+  // Then, if that popup didn't show: the popup ad (settings/app.ad) – one at a time.
+  async function partnerPopups() {
+    let settings = {};
+    try {
+      const { db, fs } = await firestore();
+      const set = await fs.getDoc(fs.doc(db, "settings", "app"));
+      settings = set.exists() ? set.data() || {} : {};
+    } catch (err) {
+      console.warn("[C-Bazaar] Settings not read:", err && (err.code || err.message));
+      return;
+    }
+    if (await checkPendingBills(settings.pendingAlert || {})) return;   // never two popups at once
+    showAd(settings.ad);
+  }
+  async function checkPendingBills(pa) {
+    try {
+      const fb = await firestore();
+      const { db, fs, partner } = fb;
+      if (!partner || !partner.id) return false;
+      if (pa.enabled !== true || typeof pa.threshold !== "number") return false;
+      const snap = await fs.getDocs(fs.query(fs.collection(db, "orders"), fs.where("partnerId", "==", partner.id), fs.limit(500)));
+      let due = 0;
+      snap.docs.forEach((d) => {
+        const o = d.data(), st = String(o.status || "").trim().toLowerCase().replace(/\s+/g, " "), bill = Number(o.billTotal) || 0;
+        if (st === "payment pending") due += bill;
+        else if (st === "partial payment") due += Math.max(0, bill - (typeof o.paidAmount === "number" ? o.paidAmount : 0));
+      });
+      due = Math.round(due * 100) / 100;
+      if (due > pa.threshold) { showDue(due); return true; }
+    } catch (err) {
+      console.warn("[C-Bazaar] Pending bills check skipped:", err && (err.code || err.message));
+    }
+    return false;
+  }
+  // ---- popup ad ----
+  const AD_TYPES = { launch: "🆕 New launch", drop: "🔻 Price drop", update: "🔄 Price update", offer: "🎁 Offer" };
+  const tms = (t) => (t && typeof t.toMillis === "function" ? t.toMillis() : typeof t === "number" ? t : 0);
+  function adDue(ad, now = Date.now()) {
+    if (!ad || !ad.id || now < tms(ad.startAt) || now > tms(ad.endAt)) return false;
+    if (ad.sku && !products.has(String(ad.sku))) return false;            // product hidden / gone
+    let seen = 0;
+    try { seen = Number(localStorage.getItem("cb_ad_" + ad.id)) || 0; } catch {}
+    if (!seen || ad.frequency === "visit") return true;
+    if (ad.frequency === "daily") return new Date(seen).toDateString() !== new Date(now).toDateString();
+    return false;                                                         // "once": already seen
+  }
+  function showAd(ad) {
+    if (!adDue(ad)) return;
+    const p = ad.sku ? products.get(String(ad.sku)) : null;
+    const img = ad.imageUrl || (p ? imageOf(p) : "");
+    const wrap = $("#adWrap");
+    $("#adImg").hidden = !img; if (img) $("#adImg").src = img;
+    $("#adBadge").textContent = AD_TYPES[ad.type] || "";
+    $("#adBadge").className = "adc-badge adc-" + (AD_TYPES[ad.type] ? ad.type : "offer");
+    $("#adTitle").textContent = ad.title || "";
+    $("#adText").textContent = ad.message || ""; $("#adText").hidden = !ad.message;
+    const price = $("#adPrice");
+    price.hidden = !p;
+    if (p) price.innerHTML = `<b>${esc(inr(p.price))}</b>${ad.type === "drop" && Number(ad.oldPrice) > Number(p.price) ? `<s>${esc(inr(ad.oldPrice))}</s>` : ""}`;
+    $("#adView").hidden = !p;
+    try { localStorage.setItem("cb_ad_" + ad.id, String(Date.now())); } catch {}
+    wrap.hidden = false; document.body.classList.add("sheet-open");
+    const close = () => { wrap.hidden = true; document.body.classList.remove("sheet-open"); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    wrap.querySelectorAll("[data-adclose]").forEach((b) => (b.onclick = close));
+    $("#adView").onclick = () => { close(); openSheet(String(ad.sku)); };
+    document.addEventListener("keydown", onKey);
+    setTimeout(() => ($("#adView").hidden ? $("#adClose") : $("#adView")).focus(), 50);
+  }
+  function showDue(amount) {
+    const wrap = $("#dueWrap");
+    $("#dueText").textContent = `Your total ${inr(amount)} worth of bills are pending. Please contact C-Bazaar to clear them.`;
+    wrap.hidden = false; document.body.classList.add("sheet-open");
+    const ok = $("#dueOk");
+    const close = () => { wrap.hidden = true; document.body.classList.remove("sheet-open"); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    ok.onclick = close;
+    document.addEventListener("keydown", onKey);
+    setTimeout(() => ok.focus(), 50);
+  }
+
   $("#retryBtn").addEventListener("click", () => load());
   updateCartCount();
   const saved = savedProducts();
   if (saved) show(saved);   // instant: last list on this device
-  load();                   // then the latest from Firestore
+  const firstLoad = load();  // then the latest from Firestore
+  if (!STAFF) firstLoad.then(() => partnerPopups());
 })();

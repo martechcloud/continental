@@ -58,7 +58,7 @@
     $("#menuPhone").textContent = nameOr(myName, user.phone);
     $("#accountBtn").setAttribute("aria-label", "Account, " + nameOr(myName, user.phone));
   }
-  // Admin: "Partners", "Users" and "Inventory Master" pages in the account menu
+  // Admin: "Partners", "Users", "Inventory Master", "Reports" and "Settings" pages in the account menu
   function addPartnersLink() {
     const menu = document.getElementById("accountMenu");
     if (!menu || menu.querySelector('a[href="partners.html"]')) return;
@@ -76,6 +76,14 @@
     inv.className = "am-link"; inv.href = "inventory.html";
     inv.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg> Inventory Master ';
     u.after(inv);
+    const rp = document.createElement("a");
+    rp.className = "am-link"; rp.href = "reports.html";
+    rp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17V11M11 17V6.5M15.5 17v-4M20 17V8.5"/></svg> Reports ';
+    inv.after(rp);
+    const st = document.createElement("a");
+    st.className = "am-link"; st.href = "settings.html";
+    st.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/></svg> Settings ';
+    rp.after(st);
   }
   if (ADMIN) addPartnersLink();
   $("#menuRole").textContent = ROLE.toLowerCase();

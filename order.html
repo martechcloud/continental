@@ -153,6 +153,34 @@
     </aside>
   </div>
 
+  <!-- Partners: pending bills above the admin's limit (Settings) -->
+  <div class="due-wrap" id="dueWrap" hidden>
+    <div class="due-scrim"></div>
+    <section class="due-box" role="alertdialog" aria-modal="true" aria-labelledby="dueTitle" aria-describedby="dueText">
+      <div class="due-ico" aria-hidden="true">₹</div>
+      <h2 id="dueTitle">Pending bills</h2>
+      <p id="dueText"></p>
+      <button type="button" class="btn btn-primary due-btn" id="dueOk">Continue shopping</button>
+    </section>
+  </div>
+
+  <!-- Partners: the popup ad from admin Settings -->
+  <div class="due-wrap" id="adWrap" hidden>
+    <div class="due-scrim" data-adclose></div>
+    <section class="due-box ad-box" role="dialog" aria-modal="true" aria-labelledby="adTitle">
+      <button type="button" class="ad-x" data-adclose aria-label="Close">×</button>
+      <img class="adc-img" id="adImg" alt="" hidden />
+      <span class="adc-badge" id="adBadge"></span>
+      <h2 id="adTitle"></h2>
+      <p class="adc-msg" id="adText"></p>
+      <p class="adc-price" id="adPrice" hidden></p>
+      <div class="ad-actions">
+        <button type="button" class="btn btn-primary due-btn" id="adView" hidden>View product</button>
+        <button type="button" class="btn btn-ghost due-btn" data-adclose id="adClose">Close</button>
+      </div>
+    </section>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="firebase-config.js"></script>

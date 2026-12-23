@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#38A34A" />
+  <meta name="robots" content="noindex" />
+  <title>Reports | C-Bazaar</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="dns-prefetch" href="https://securetoken.googleapis.com" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="order.css" />
+  <link rel="stylesheet" href="activity.css" />
+  <link rel="stylesheet" href="orders.css" />
+  <link rel="stylesheet" href="partners.css" />
+</head>
+<body class="order-page activity-page orders-page partners-page reports-page">
+
+  <div class="bg" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <div class="grid"></div>
+  </div>
+
+  <header class="topbar">
+    <a href="index.html" class="brand"><img src="logo-web.png" width="615" height="144" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
+    <div class="top-actions">
+      <a class="icon-btn" href="orders.html" aria-label="Partner orders" title="Partner orders">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+      </a>
+      <div class="account" id="account">
+        <button type="button" class="icon-btn" id="accountBtn" aria-label="Account" title="Account" aria-haspopup="true" aria-expanded="false" aria-controls="accountMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg>
+        </button>
+        <div class="account-menu" id="accountMenu" hidden>
+          <p class="am-label">Logged in as admin</p>
+          <p class="am-phone" id="menuPhone"></p>
+          <a class="am-link" href="orders.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+            Partner orders
+          </a>
+          <a class="am-link" href="partners.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.2 2.5-5.3 5.5-5.3s5.5 2.1 5.5 5.3M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.6c1.8.6 3 2.4 3 4.9"/></svg>
+            Partners
+          </a>
+          <a class="am-link" href="users.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-4 3.1-6.5 7-6.5s7 2.5 7 6.5M18.5 4.5l1 1 2-2"/></svg>
+            Users
+          </a>
+          <a class="am-link" href="inventory.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>
+            Inventory Master
+          </a>
+          <a class="am-link is-current" href="reports.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17V11M11 17V6.5M15.5 17v-4M20 17V8.5"/></svg>
+            Reports
+          </a>
+          <a class="am-link" href="settings.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/></svg>
+            Settings
+          </a>
+          <a class="am-link" href="order.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9.5 20v-5.5h5V20"/></svg>
+            Daily Deals
+          </a>
+          <button type="button" class="am-logout" id="logoutBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>
+            Log out
+          </button>
+        </div>
+      </div>
+      <a class="btn btn-primary btn-sm nav-btn" href="order.html">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9.5 20v-5.5h5V20"/></svg>
+        <span><span class="hide-sm">Daily </span>Deals</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="order-main act-main">
+    <section class="order-head">
+      <h1><span class="grad-text">Reports</span></h1>
+      <p class="staff-tag">Admin</p>
+    </section>
+
+    <section class="rp-section" aria-labelledby="rpMarginTitle">
+      <div class="rp-section-head">
+        <h2 id="rpMarginTitle">Profit margin</h2>
+        <p class="muted small">Margin on the C-Bazaar selling price · today's purchase prices</p>
+      </div>
+
+      <div class="state" id="state" aria-live="polite">
+        <div class="act-spinner" id="stateSpin" aria-hidden="true"></div>
+        <p class="state-ico" id="stateIco" hidden></p>
+        <h2 id="stateTitle">Calculating…</h2>
+        <p class="muted" id="stateText"></p>
+        <button type="button" class="btn btn-primary btn-sm" id="retryBtn" hidden>Try again</button>
+      </div>
+
+      <div class="rp-cards" id="rpCards" hidden>
+        <article class="rp-card" id="cardAvg">
+          <p class="rp-label">Average C-Bazaar margin</p>
+          <p class="rp-value" id="avgValue">–</p>
+          <p class="rp-sub" id="avgSub"></p>
+          <dl class="rp-facts" id="avgFacts"></dl>
+          <p class="rp-how">Each shown product's margin = (C-Bazaar price − purchase price) ÷ C-Bazaar price. Average of all products, each counting equally.</p>
+        </article>
+        <article class="rp-card" id="cardWeighted">
+          <p class="rp-label">Weighted average margin · last 30 days</p>
+          <p class="rp-value" id="wValue">–</p>
+          <p class="rp-sub" id="wSub"></p>
+          <dl class="rp-facts" id="wFacts"></dl>
+          <p class="rp-how">(Sales − cost) ÷ sales, for orders placed in the last 30 days that are Delivered, Payment pending, Partial payment or Completed. Sales = billed line totals; cost = packs sold × today's purchase price.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="rp-section" aria-labelledby="rpMonthTitle" id="rpMonth" hidden>
+      <div class="rp-section-head">
+        <h2 id="rpMonthTitle">This month · <span id="mTitle"></span></h2>
+        <p class="muted small">Stock valued at today's purchase prices</p>
+      </div>
+      <div class="rp-card rp-month">
+        <dl class="rp-stats" id="mStats"></dl>
+        <div class="rp-gp" id="mGp"></div>
+        <ul class="rp-notes" id="mNotes"></ul>
+        <p class="rp-how">Opening stock = today's stock − purchased + wasted + delivered this month (from the stock logs and the orders). Sold value = opening + purchases − closing, so wastage and shelf differences count as a cost. Sales = bills of orders placed this month that are Delivered, Payment pending, Partial payment or Completed.</p>
+      </div>
+    </section>
+
+    <section class="rp-section" aria-labelledby="rpHistTitle" id="rpHistory" hidden>
+      <div class="rp-section-head">
+        <h2 id="rpHistTitle">Last month</h2>
+        <p class="muted small">Same figures as above for the previous month · today's purchase prices</p>
+      </div>
+      <div class="rp-card rp-hist">
+        <div class="h-scroll" tabindex="0" role="region" aria-labelledby="rpHistTitle">
+          <table class="h-table">
+            <thead>
+              <tr>
+                <th scope="col">Month</th>
+                <th scope="col">Opening<br />inventory</th>
+                <th scope="col">Purchases</th>
+                <th scope="col">Total<br />inventory</th>
+                <th scope="col">Closing<br />inventory</th>
+                <th scope="col">Sold<br />value</th>
+                <th scope="col">Sales</th>
+                <th scope="col">Gross<br />profit</th>
+                <th scope="col">Gross<br />profit %</th>
+              </tr>
+            </thead>
+            <tbody id="hBody"></tbody>
+          </table>
+        </div>
+        <p class="rp-how" id="hNote"></p>
+        <p class="rp-how">Worked back from today: last month's closing stock is this month's opening stock; opening = closing − purchases + wastage + deliveries of that month. "approx." = before stock logging started (January 2027).</p>
+      </div>
+    </section>
+
+    <section class="rp-section" aria-labelledby="rpNetTitle" id="rpNet" hidden>
+      <div class="rp-section-head">
+        <h2 id="rpNetTitle">Net profit · <span id="nMonth"></span></h2>
+        <p class="muted small">Gross profit of last month minus your running costs</p>
+      </div>
+      <div class="rp-card rp-net">
+        <div class="n-gross"><span>Gross profit (last month)</span><b id="nGross">–</b><small id="nSales"></small></div>
+        <form class="n-costs" id="nForm" novalidate>
+          <label class="pf-field" for="cTransport">
+            <span>Transportation cost (₹)</span>
+            <input id="cTransport" data-cost inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0" />
+          </label>
+          <label class="pf-field" for="cLabour">
+            <span>Labour cost (₹)</span>
+            <input id="cLabour" data-cost inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0" />
+          </label>
+          <label class="pf-field" for="cRent">
+            <span>Shop rent (₹)</span>
+            <input id="cRent" data-cost inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0" />
+          </label>
+          <label class="pf-field" for="cPower">
+            <span>Electricity bill (₹)</span>
+            <input id="cPower" data-cost inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0" />
+          </label>
+          <label class="pf-field" for="cOther">
+            <span>Other cost (₹)</span>
+            <input id="cOther" data-cost inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0" />
+          </label>
+        </form>
+        <p class="pf-err n-err" id="nErr" role="alert"></p>
+        <dl class="rp-stats n-sum">
+          <div><dt>Total costs</dt><dd id="nCosts">₹0</dd></div>
+        </dl>
+        <div class="rp-gp" id="nResult">
+          <div><span>Net profit</span><b id="nNet">–</b></div>
+          <div><span>Net profit %</span><b id="nPct">–</b></div>
+        </div>
+        <div class="n-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="nClear">Clear costs</button>
+        </div>
+        <p class="rp-how">Net profit = gross profit − (transportation + labour + shop rent + electricity + other). Net profit % = net profit ÷ last month's sales. The costs you type are kept on this device for that month only.</p>
+      </div>
+    </section>
+
+    <section class="rp-section" aria-labelledby="rpLogTitle" id="rpLogs" hidden>
+      <div class="rp-section-head">
+        <h2 id="rpLogTitle">Purchase &amp; wastage logs</h2>
+        <label class="l-month">
+          <span>Month</span>
+          <select id="lMonth" aria-label="Month"></select>
+        </label>
+      </div>
+      <div class="rp-card rp-log">
+        <h3 class="l-title l-in">＋ Purchases <small id="lInCount"></small></h3>
+        <div class="h-scroll" tabindex="0" role="region" aria-label="Purchases">
+          <table class="h-table l-table">
+            <thead><tr><th scope="col">Date</th><th scope="col" class="l-left">Product</th><th scope="col">Quantity</th><th scope="col">Purchase price<br />per pack</th><th scope="col">Total amount</th></tr></thead>
+            <tbody id="lInBody"></tbody>
+            <tfoot id="lInFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+      <div class="rp-card rp-log">
+        <h3 class="l-title l-out">－ Wastage <small id="lOutCount"></small></h3>
+        <div class="h-scroll" tabindex="0" role="region" aria-label="Wastage">
+          <table class="h-table l-table">
+            <thead><tr><th scope="col">Date</th><th scope="col" class="l-left">Product</th><th scope="col">Quantity</th><th scope="col" class="l-left">Reason</th><th scope="col">Purchase price<br />per pack</th><th scope="col">Total amount</th></tr></thead>
+            <tbody id="lOutBody"></tbody>
+            <tfoot id="lOutFoot"></tfoot>
+          </table>
+        </div>
+        <p class="rp-how">Every ＋ Add and － Remove from Inventory Master. Wastage amount = value at the purchase price when it was removed.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="firebase-config.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="reports.js"></script>
+</body>
+</html>

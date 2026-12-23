@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#38A34A" />
+  <meta name="robots" content="noindex" />
+  <title>Settings | C-Bazaar</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="dns-prefetch" href="https://securetoken.googleapis.com" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="order.css" />
+  <link rel="stylesheet" href="activity.css" />
+  <link rel="stylesheet" href="orders.css" />
+  <link rel="stylesheet" href="partners.css" />
+</head>
+<body class="order-page activity-page orders-page partners-page settings-page">
+
+  <div class="bg" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <div class="grid"></div>
+  </div>
+
+  <header class="topbar">
+    <a href="index.html" class="brand"><img src="logo-web.png" width="615" height="144" alt="C-Bazaar – Daily Deals, Trusted Delivery" /></a>
+    <div class="top-actions">
+      <a class="icon-btn" href="orders.html" aria-label="Partner orders" title="Partner orders">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+      </a>
+      <div class="account" id="account">
+        <button type="button" class="icon-btn" id="accountBtn" aria-label="Account" title="Account" aria-haspopup="true" aria-expanded="false" aria-controls="accountMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg>
+        </button>
+        <div class="account-menu" id="accountMenu" hidden>
+          <p class="am-label">Logged in as admin</p>
+          <p class="am-phone" id="menuPhone"></p>
+          <a class="am-link" href="orders.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v3H9zM7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5M8.5 11.5h7M8.5 15.5h4.5"/></svg>
+            Partner orders
+          </a>
+          <a class="am-link" href="partners.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.2 2.5-5.3 5.5-5.3s5.5 2.1 5.5 5.3M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.6c1.8.6 3 2.4 3 4.9"/></svg>
+            Partners
+          </a>
+          <a class="am-link" href="users.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-4 3.1-6.5 7-6.5s7 2.5 7 6.5M18.5 4.5l1 1 2-2"/></svg>
+            Users
+          </a>
+          <a class="am-link" href="inventory.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>
+            Inventory Master
+          </a>
+          <a class="am-link" href="reports.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17V11M11 17V6.5M15.5 17v-4M20 17V8.5"/></svg>
+            Reports
+          </a>
+          <a class="am-link is-current" href="settings.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/></svg>
+            Settings
+          </a>
+          <a class="am-link" href="order.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9.5 20v-5.5h5V20"/></svg>
+            Daily Deals
+          </a>
+          <button type="button" class="am-logout" id="logoutBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>
+            Log out
+          </button>
+        </div>
+      </div>
+      <a class="btn btn-primary btn-sm nav-btn" href="order.html">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9.5 20v-5.5h5V20"/></svg>
+        <span><span class="hide-sm">Daily </span>Deals</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="order-main act-main">
+    <section class="order-head">
+      <h1><span class="grad-text">Settings</span></h1>
+      <p class="staff-tag">Admin</p>
+    </section>
+
+    <div class="state" id="state" aria-live="polite">
+      <div class="act-spinner" id="stateSpin" aria-hidden="true"></div>
+      <p class="state-ico" id="stateIco" hidden></p>
+      <h2 id="stateTitle">Loading settings…</h2>
+      <p class="muted" id="stateText"></p>
+      <button type="button" class="btn btn-primary btn-sm" id="retryBtn" hidden>Try again</button>
+    </div>
+
+    <section class="rp-section" id="setBox" hidden aria-labelledby="paTitle">
+      <form class="rp-card st-card pf-form" id="paForm" novalidate>
+        <div class="st-head">
+          <div>
+            <h2 id="paTitle">Pending bills alert</h2>
+            <p class="muted small">When a partner opens Daily Deals and their pending bills are above the limit, they see a popup asking them to contact C-Bazaar.</p>
+          </div>
+          <label class="pf-switch st-switch">
+            <input type="checkbox" id="paOn" />
+            <span class="pf-track" aria-hidden="true"></span>
+            <b id="paOnText">Off</b>
+          </label>
+        </div>
+        <label class="pf-field" for="paLimit">
+          <span>Show the popup when pending bills are above (₹)</span>
+          <input id="paLimit" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="e.g. 5000" />
+          <small class="pf-hint">Pending = "Payment pending" bills + the unpaid part of "Partial payment" bills. 0 = any pending amount.</small>
+          <small class="pf-err" data-err="limit"></small>
+        </label>
+        <div class="st-preview" id="paPreview" aria-live="polite"></div>
+        <div class="st-foot">
+          <p class="msg" id="paMsg" role="status" aria-live="polite"></p>
+          <button type="submit" class="btn btn-primary" id="paSave">Save</button>
+        </div>
+        <p class="rp-how" id="paMeta"></p>
+      </form>
+    </section>
+
+    <section class="rp-section" id="adBox" hidden aria-labelledby="adTitle">
+      <div class="rp-card st-card">
+        <div class="st-head">
+          <div>
+            <h2 id="adTitle">Popup ad</h2>
+            <p class="muted small">Partners see it when they open Daily Deals (not on top of the pending bills popup). Only one ad runs at a time – close it to start a new one.</p>
+          </div>
+        </div>
+
+        <div id="adRunning"></div>
+        <button type="button" class="btn btn-primary ad-new" id="adNewBtn">＋ New ad</button>
+
+        <form class="pf-form ad-form" id="adForm" novalidate hidden>
+          <div class="pf-field">
+            <span>Ad type</span>
+            <div class="ad-types" role="radiogroup" aria-label="Ad type">
+              <label><input type="radio" name="adType" value="launch" checked /><span>🆕 New launch</span></label>
+              <label><input type="radio" name="adType" value="drop" /><span>🔻 Price drop</span></label>
+              <label><input type="radio" name="adType" value="update" /><span>🔄 Price update</span></label>
+              <label><input type="radio" name="adType" value="offer" /><span>🎁 Offer</span></label>
+            </div>
+          </div>
+          <label class="pf-field" for="adProduct">
+            <span id="adProductLabel">Product</span>
+            <select id="adProduct"></select>
+            <small class="pf-err" data-err="product"></small>
+          </label>
+          <label class="pf-field" for="adOld" id="adOldField">
+            <span>Old price (₹) <small id="adNowPrice"></small></span>
+            <input id="adOld" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="e.g. 70" />
+            <small class="pf-err" data-err="old"></small>
+          </label>
+          <label class="pf-field" for="adHead">
+            <span>Title</span>
+            <input id="adHead" autocomplete="off" maxlength="80" />
+            <small class="pf-err" data-err="title"></small>
+          </label>
+          <label class="pf-field" for="adMsg">
+            <span>Message</span>
+            <textarea id="adMsg" rows="3" maxlength="300"></textarea>
+          </label>
+          <div class="pf-field" id="adPhotoField">
+            <span>Photo <small>(optional – product ads use the product photo)</small></span>
+            <div class="inv-photo-row">
+              <div class="inv-photo-img" id="adPhotoImg"><span>No photo</span></div>
+              <div class="inv-photo-act">
+                <button type="button" class="btn btn-ghost inv-photo-btn" id="adPhotoBtn">📷 Add photo</button>
+                <button type="button" class="inv-photo-undo" id="adPhotoUndo" hidden>Remove photo</button>
+                <small class="pf-hint" id="adPhotoNote"></small>
+              </div>
+            </div>
+            <input type="file" id="adPhotoFile" accept="image/*" hidden />
+            <small class="pf-err" data-err="photo"></small>
+          </div>
+          <div class="pf-row inv-row2">
+            <label class="pf-field" for="adStart"><span>Start</span><input type="date" id="adStart" /></label>
+            <label class="pf-field" for="adEnd"><span>End</span><input type="date" id="adEnd" /><small class="pf-err" data-err="dates"></small></label>
+          </div>
+          <label class="pf-field" for="adFreq">
+            <span>Show to each partner</span>
+            <select id="adFreq">
+              <option value="once">Once only</option>
+              <option value="daily">Once a day</option>
+              <option value="visit">Every visit</option>
+            </select>
+          </label>
+          <div class="pf-field">
+            <span>Preview</span>
+            <div class="ad-prev" id="adPreview"></div>
+          </div>
+          <div class="st-foot">
+            <p class="msg" id="adFormMsg" role="status" aria-live="polite"></p>
+            <button type="button" class="btn btn-ghost" id="adCancel">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="adStartBtn">Start ad</button>
+          </div>
+        </form>
+
+        <div class="ad-hist-wrap" id="adHistWrap" hidden>
+          <h3>Past ads</h3>
+          <ul class="ad-hist" id="adHist"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="firebase-config.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

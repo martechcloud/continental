@@ -2,8 +2,9 @@
    C-Bazaar – Admin: Inventory Master
    Every product in "products" with all its details + the stock quantity.
    The admin can change: name, English name, purchase price, C-Bazaar price, competitor price, pack quantity
-   and unit, volume tags, shown / hidden, sort order, and the quantity in stock
-   (counted in the product's unit).
+   and unit, volume tags, shown / hidden and sort order. The quantity in stock (in the product's
+   unit) is NOT typed in: it changes only with ＋ Add / － Remove (logged) and deliveries, so the
+   monthly report can work out the stock on the 1st from today's stock and the logs.
    Stock lives in ONE document, inventory/stock { stock: { SKU: qty } }: delivering an
    order reduces it automatically (Partner orders page). The first time an admin opens
    this page it's set up from the old per-product "stock" numbers.
@@ -151,10 +152,10 @@
     if (p.stock < 0) return `<span class="inv-stock is-neg">Below zero <b>${esc(num(p.stock))}</b> ${esc(unitOf(p))} · recount</span>`;
     return `<span class="inv-stock${p.stock <= 0 ? " is-zero" : ""}">${p.stock <= 0 ? "Out of stock" : "In stock"} <b>${esc(num(p.stock))}</b> ${esc(unitOf(p))}</span>`;
   }
-  // margin per pack: C-Bazaar price − purchase price
+  // margin per pack: C-Bazaar price − purchase price; % of the C-Bazaar (selling) price
   function buyHtml(p) {
     if (p.purchase == null) return `<p class="inv-buy is-unset">Purchase price: not set</p>`;
-    const m = round2(p.price - p.purchase), pct = p.purchase > 0 ? Math.round((m / p.purchase) * 100) : null;
+    const m = round2(p.price - p.purchase), pct = p.price > 0 ? Math.round((m / p.price) * 1000) / 10 : null;
     return `<p class="inv-buy">Purchase <b>${inr(p.purchase)}</b> · <span class="${m < 0 ? "inv-loss" : "inv-margin"}">${m < 0 ? "Loss" : "Margin"} ${inr(Math.abs(m))}${pct != null ? ` (${Math.abs(pct)}%)` : ""}</span></p>`;
   }
   function render() {
@@ -287,8 +288,8 @@
 
   /* ---------- Edit form ---------- */
   const wrap = $("#pfWrap"), form = $("#pfForm"), saveBtn = $("#pfSave"), msg = $("#pfMsg");
-  const F = { stock: $("#pfStock"), name: $("#pfName"), english: $("#pfEnglish"), buy: $("#pfBuy"), price: $("#pfPrice"), market: $("#pfMarket"), qty: $("#pfQty"), unit: $("#pfUnit"), volumes: $("#pfVolumes"), sort: $("#pfSort"), active: $("#pfActive") };
-  const INPUT_OF = { stock: F.stock, name: F.name, englishName: F.english, purchase: F.buy, price: F.price, competitorPrice: F.market, quantity: F.qty, volumes: F.volumes, sortOrder: F.sort };
+  const F = { name: $("#pfName"), english: $("#pfEnglish"), buy: $("#pfBuy"), price: $("#pfPrice"), market: $("#pfMarket"), qty: $("#pfQty"), unit: $("#pfUnit"), volumes: $("#pfVolumes"), sort: $("#pfSort"), active: $("#pfActive") };
+  const INPUT_OF = { name: F.name, englishName: F.english, purchase: F.buy, price: F.price, competitorPrice: F.market, quantity: F.qty, volumes: F.volumes, sortOrder: F.sort };
   let editing = null, opener = null;
   function setErr(field, text) {
     const el = form.querySelector(`[data-err="${field}"]`);
@@ -306,7 +307,7 @@
     const b = readNum(F.buy.value), pr = readNum(F.price.value), el = $("#pfMargin");
     if (typeof b !== "number" || typeof pr !== "number" || !(pr > 0)) { el.textContent = ""; el.className = "pf-hint"; return; }
     const m = round2(pr - b);
-    el.textContent = m < 0 ? `Loss of ${inr(-m)} per pack at the C-Bazaar price.` : `Margin ${inr(m)} per pack${b > 0 ? ` (${Math.round((m / b) * 100)}%)` : ""}.`;
+    el.textContent = m < 0 ? `Loss of ${inr(-m)} per pack at the C-Bazaar price.` : `Margin ${inr(m)} per pack (${Math.round((m / pr) * 1000) / 10}% of the C-Bazaar price).`;
     el.className = "pf-hint" + (m < 0 ? " inv-loss" : "");
   }
   F.buy.addEventListener("input", syncMargin);
@@ -320,7 +321,8 @@
     $("#pfTitle").textContent = p.isNew ? "Add product" : "Edit product";
     $("#pfSub").textContent = p.isNew ? `New SKU ${p.id} · set automatically` : "SKU " + p.id;
     $("#pfPhotoBtn").textContent = p.isNew ? "📷 Add photo" : "📷 Change photo";
-    F.stock.value = p.stock ?? "";
+    $("#pfStockNow").innerHTML = p.isNew ? "Starts at <b>0</b>" : p.stock == null ? "Not set" : `<b>${esc(num(p.stock))}</b> ${esc(unitOf(p))}`;
+    $("#pfStockHint").textContent = p.isNew ? "After adding the product, enter the first stock with ＋ Add (purchase)." : "Changes only with ＋ Add (purchase) or － Remove (wastage / shelf difference), so every change is logged.";
     F.name.value = p.name;
     F.english.value = p.englishName;
     F.buy.value = p.purchase ?? "";
@@ -335,7 +337,7 @@
     syncActive(); syncUnit(); syncTags(); syncMargin();
     saveBtn.disabled = false; saveBtn.textContent = p.isNew ? "Add product" : "Save changes";
     wrap.hidden = false; document.body.classList.add("ed-open");
-    setTimeout(() => (p.isNew ? F.name : F.stock).focus(), 50);
+    setTimeout(() => F.name.focus(), 50);
   }
   function closeForm() {
     if (wrap.hidden || saveBtn.classList.contains("saving")) return;
@@ -351,10 +353,6 @@
     clearErrs();
     let ok = true;
     const bad = (field, text) => { setErr(field, text); ok = false; };
-    const stock = readNum(F.stock.value);
-    if (stock === "") bad("stock", "Enter the quantity in stock (0 if none).");
-    else if (stock === null) bad("stock", "Enter a number, e.g. 250 or 12.5.");
-    else if (stock > 10000000) bad("stock", "That's too large.");
     // (stock below zero only comes from deliveries; when you count, enter 0 or more)
     const name = F.name.value.trim().replace(/\s+/g, " ");
     if (!name) bad("name", "Enter the product name.");
@@ -392,7 +390,6 @@
       quantity: qty === "" ? null : qty, unit: F.unit.value.trim() || null,
       volumes, status: F.active.checked ? "active" : "inactive",
       sortOrder: sort === "" ? (editing.sortOrder ?? 9999) : Math.round(sort),
-      stock: round2(stock),
     };
   }
 
@@ -403,7 +400,7 @@
     saveBtn.disabled = true; saveBtn.classList.add("saving"); saveBtn.textContent = "Saving…"; msg.textContent = "";
     try {
       const { db, fs } = await firestore();
-      const { stock, purchase, ...details } = v;
+      const { purchase, ...details } = v;
       if (newPhoto) {
         // uploaded once: a retry after a failed save reuses the same file
         if (!newPhoto.done) {
@@ -416,11 +413,8 @@
       }
       const who = { updatedAt: fs.serverTimestamp(), updatedBy: user.phone, updatedByName: myName };
       if (before.isNew) return await createProduct(fs, db, before, v, details, who);
-      const batch = fs.writeBatch(db);   // details + stock saved together
+      const batch = fs.writeBatch(db);   // details (+ purchase price) saved together
       batch.update(fs.doc(db, "products", before.id), { ...details, ...who });
-      // only this product's number (a delivery at the same moment keeps its own change)
-      batch.update(fs.doc(db, "inventory", "stock"), new fs.FieldPath("stock", before.id), stock,
-        "updatedAt", who.updatedAt, "updatedBy", who.updatedBy, "updatedByName", who.updatedByName);
       // purchase price (admin-only document); only written when it changed
       if (purchase !== before.purchase) {
         batch.set(fs.doc(db, "inventory", "purchase"), { price: { [before.id]: purchase == null ? fs.deleteField() : purchase }, ...who }, { merge: true });
@@ -431,7 +425,7 @@
       saveBtn.classList.remove("saving");
       closeForm();
       render();
-      toast(`${v.name} saved · stock ${num(v.stock)}${row.unit ? " " + row.unit : ""}`);
+      toast(`${v.name} saved`);
     } catch (err) {
       console.error("[C-Bazaar] Could not save product:", err);
       saveBtn.classList.remove("saving"); saveBtn.disabled = false; saveBtn.textContent = before.isNew ? "Add product" : "Save changes";
@@ -457,18 +451,16 @@
     if (data.englishName == null) delete data.englishName;
     await fs.runTransaction(db, async (tx) => {
       if ((await tx.get(ref)).exists()) throw new SkuTaken(id);
-      tx.set(ref, data);
-      tx.update(fs.doc(db, "inventory", "stock"), new fs.FieldPath("stock", id), v.stock,
-        "updatedAt", who.updatedAt, "updatedBy", who.updatedBy, "updatedByName", who.updatedByName);
+      tx.set(ref, data);   // stock starts at 0 – the first stock comes with ＋ Add (logged)
       if (v.purchase != null) tx.set(fs.doc(db, "inventory", "purchase"), { price: { [id]: v.purchase }, ...who }, { merge: true });
     });
-    const row = { ...before, ...v, isNew: false, unit: v.unit || "", englishName: v.englishName || "", imageUrl: details.imageUrl };
+    const row = { ...before, ...v, isNew: false, stock: 0, unit: v.unit || "", englishName: v.englishName || "", imageUrl: details.imageUrl };
     products = [...products, row];
     saveBtn.classList.remove("saving");
     closeForm();
     show = "all"; search = ""; $("#ptSearch").value = "";
     render();
-    toast(`${v.name} added as ${id} · stock ${num(v.stock)}${row.unit ? " " + row.unit : ""}`);
+    toast(`${v.name} added as ${id} · now tap ＋ Add to enter its first stock`);
   }
   saveBtn.addEventListener("click", save);
   form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
@@ -597,7 +589,7 @@
         else log.reason = reason;
         if (packs != null && typeof value === "number") log.amount = round2(value * packs);   // bill / value lost
         if (note) log.note = note;
-        tx.update(invRef, new fs.FieldPath("stock", p.id), after, "updatedAt", who.updatedAt, "updatedBy", who.updatedBy, "updatedByName", who.updatedByName);
+        tx.update(invRef, new fs.FieldPath("stock", p.id), after, "lastLog", logRef.id, "updatedAt", who.updatedAt, "updatedBy", who.updatedBy, "updatedByName", who.updatedByName);
         if (inn) tx.set(buyRef, { price: { [p.id]: price }, ...who }, { merge: true });
         tx.set(logRef, log);
         result = { after, amount: log.amount };
