@@ -38,7 +38,6 @@
   const phone = $("#phone"), field = $("#phoneField"), msg = $("#phoneMsg"), btn = $("#loginBtn");
   const otpForm = $("#otpForm"), otp = $("#otp"), otpField = $("#otpField"), otpMsg = $("#otpMsg"), otpBtn = $("#otpBtn");
   const resendBtn = $("#resendBtn"), resendTimer = $("#resendTimer"), notPartner = $("#notPartner");
-  const headerCta = $("#headerCta");
   const VALID = /^[6-9]\d{9}$/;
 
   /* ---- OTP digit boxes ----
@@ -333,7 +332,6 @@
       $(".done-sub").textContent = "Place orders for your partners.";
       $(".done-actions a").href = STAFF_URL;
     }
-    headerCta.textContent = "✓ " + (who || pretty(num).slice(4));
   }
 
   // "Use a different number": log out of Firebase on this device
@@ -341,7 +339,6 @@
     await window.cbSignOut();
     form.reset();
     field.classList.remove("ok", "error");
-    headerCta.textContent = "Partner Login";
     backToPhone();
   });
 
@@ -367,7 +364,6 @@
     nav.classList.remove("open");
     burger.setAttribute("aria-expanded", "false");
   }));
-  headerCta.addEventListener("click", goToEntry);
   $$(".js-to-entry").forEach((a) => a.addEventListener("click", goToEntry));
   window.addEventListener("scroll", () => topbar.classList.toggle("scrolled", scrollY > 8), { passive: true });
 

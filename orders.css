@@ -199,6 +199,9 @@ body.ed-open { overflow: hidden; }
 .wa-btn:hover { background: #1EBE5A; }
 .wa-btn:focus-visible { outline: 3px solid rgba(37,211,102,.4); outline-offset: 2px; }
 .wa-btn svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+/* Bill PDF (completed orders, admin) */
+.wa-btn.bill-btn { border: 0; cursor: pointer; }
+.wa-btn.busy, .edit-btn.busy { opacity: .65; cursor: progress; }
 .toast.has-action { pointer-events: auto; display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; justify-content: center; }
 .toast-act { color: #25D366; font-weight: 700; text-decoration: underline; white-space: nowrap; }
 @media (max-width: 640px) {

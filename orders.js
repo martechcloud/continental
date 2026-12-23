@@ -470,6 +470,72 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Zm5.2 12.6c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7a11.8 11.8 0 0 1-4.6-4c-.3-.5-1.1-1.6-1.1-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.4 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.1.1.6-.1 1.1Z"/></svg>
         Send WhatsApp update</a>` : "";
   }
+
+  /* ---------- Admin: bill PDF for completed orders (bill.js) ----------
+     "Send bill" makes the PDF (same layout as the sample bill) and opens the phone's
+     share sheet → WhatsApp Business → the customer's chat (a web page can't attach a
+     file straight into one chat). Where files can't be shared (most computers) the PDF
+     is downloaded and the customer's WhatsApp chat opens to attach it.
+     "Bill PDF" only downloads it. */
+  const WA_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Zm5.2 12.6c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7a11.8 11.8 0 0 1-4.6-4c-.3-.5-1.1-1.6-1.1-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.4 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.1.1.6-.1 1.1Z"/></svg>`;
+  const billCache = new Map();   // order ID → { sig, file } (made again if the order changes)
+  const billSig = (r) => JSON.stringify([r.items, r.billTotal, r.paymentMode, r.statusAt, partnerOf(r)]);
+  function billBtns(r) {
+    if (!ADMIN || norm(r.status) !== COMPLETED || !window.cbBill) return "";
+    const id = esc(r.id);
+    return `<button type="button" class="wa-btn bill-btn" data-bill="${id}" aria-label="Send the bill PDF of ${id} on WhatsApp">${WA_ICON}<span>Send bill</span></button>
+            <button type="button" class="edit-btn bill-dl" data-bill-dl="${id}" aria-label="Download the bill PDF of ${id}">⬇ Bill PDF</button>`;
+  }
+  async function billFile(r) {
+    const sig = billSig(r), c = billCache.get(r.id);
+    if (c && c.sig === sig) return c.file;
+    const products = await loadProducts().catch(() => null);   // market prices for the Discount column
+    const blob = await window.cbBill.make({ order: r, partner: partnerOf(r), products });
+    const file = new File([blob], window.cbBill.fileName(r.id), { type: "application/pdf" });
+    billCache.set(r.id, { sig, file });
+    return file;
+  }
+  // Message sent with the bill PDF (the bill itself has the order details)
+  const billCaption = () => "🙏 Continental Bazaar मधून खरेदी केल्याबद्दल मनःपूर्वक धन्यवाद! ❤️";
+  function downloadFile(file) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  if (ADMIN && window.cbBill) window.cbBill.preload();
+  rowsEl.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-bill], [data-bill-dl]");
+    if (!b || b.disabled || !ADMIN) return;
+    const share = "bill" in b.dataset, id = share ? b.dataset.bill : b.dataset.billDl, r = findRow(id);
+    if (!r) return;
+    const label = b.innerHTML;
+    b.disabled = true; b.classList.add("busy");
+    if (!billCache.has(id)) b.textContent = "Making bill…";
+    let file;
+    try { file = await billFile(r); }
+    catch (err) {
+      console.error("[C-Bazaar] Bill PDF failed:", err);
+      toast("Couldn't make the bill. Please try again.");
+      return;
+    } finally { if (b.isConnected) { b.innerHTML = label; b.disabled = false; b.classList.remove("busy"); } }
+    if (!share) { downloadFile(file); toast(`Bill ${id} downloaded`); return; }
+    const p = partnerOf(r), who = p.tradeName || p.name || "the partner";
+    const phone = /^[6-9]\d{9}$/.test(r.partnerPhone || "") ? r.partnerPhone : "";
+    const caption = billCaption(r);
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      toast(`Choose WhatsApp Business → ${who}${phone ? " (" + pretty(phone) + ")" : ""}`);
+      try { await navigator.share({ files: [file], text: caption }); return; }
+      catch (err) {
+        if (err && err.name === "AbortError") return;   // share sheet closed
+        if (err && err.name === "NotAllowedError") { toast("Bill ready – tap Send bill again"); return; }   // took too long after the tap
+        console.warn("[C-Bazaar] Share failed, downloading instead:", err);
+      }
+    }
+    downloadFile(file);
+    const chat = phone ? businessLink("91" + phone, caption) : "";
+    toast(`Bill downloaded – attach it in the WhatsApp chat with ${who}`, chat ? { label: "Open WhatsApp chat", href: chat } : null);
+  });
   // Items can be changed only while an order is "Order placed" (staff and admin).
   // After delivery they're locked; only an admin can move an order from
   // "Order delivered" back to "Order placed" to correct them.
@@ -496,7 +562,8 @@
       const lockNote = k === DELIVERED ? `<p class="st-lock">🔒 Items locked after delivery. To correct them, move the order back to <b>Order placed</b>.</p>`
         : k === COMPLETED ? `<p class="st-lock">🔒 Completed – the order is closed. Only the payment mode can be corrected.</p>`
         : k in RANK && k !== PLACED ? `<p class="st-lock">🔒 Items locked after delivery. The status can only move forward.</p>` : "";
-      return `${waBtn(r) || edit ? `<span class="row-actions">${waBtn(r)}${edit}</span>` : ""}
+      const acts = waBtn(r) + billBtns(r) + edit;
+      return `${acts ? `<span class="row-actions">${acts}</span>` : ""}
            <div class="st-box" data-st-box="${id}">${lockNote}
              <label class="st-label" for="st-${id}">Change status</label>
              <div class="st-row">
