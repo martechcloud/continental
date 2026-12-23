@@ -210,5 +210,16 @@
     return pdf(images);
   }
 
-  window.cbBill = { make, preload: logo, fileName: (id) => `C-Bazaar Bill ${String(id).replace(/[^A-Za-z0-9_-]/g, "")}.pdf` };
+  /* File name: "<Customer name> - <date the order was placed>.pdf", e.g. "Sahil Thombare - 23rd December 2026.pdf"
+     (no customer name → trade name; characters files can't have are removed) */
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function ordinal(n) { const t = n % 100; return n + (t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"); }
+  function longDate(ms) { const d = new Date(ms || Date.now()); return `${ordinal(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; }
+  function fileName(order, partner) {
+    const p = partner || {};
+    const who = String(p.name || p.tradeName || "C-Bazaar Bill").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "C-Bazaar Bill";
+    return `${who} - ${longDate(order && order.at)}.pdf`;
+  }
+
+  window.cbBill = { make, preload: logo, fileName };
 })();

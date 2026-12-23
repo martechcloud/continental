@@ -579,6 +579,7 @@
     })());
   }
   if (STAFF) {
+    if (window.cbSelect) window.cbSelect(partnerSelect);   // themed list (cb-select.js)
     partnerSelect.addEventListener("change", () => { $("#partnerPick").classList.remove("need"); checkoutMsg.textContent = ""; });
     partnerSelect.addEventListener("focus", () => { if (!partnersLoaded) loadPartners(); });
     loadPartners();

@@ -236,6 +236,7 @@
     [fEl.trade, fEl.cust, fEl.from, fEl.to].forEach((e) => e.classList.toggle("set", !!e.value));
   }
   if (ADMIN) {
+    if (window.cbSelect) [fEl.trade, fEl.cust].forEach((e) => window.cbSelect(e));   // themed lists (cb-select.js)
     [fEl.trade, fEl.cust, fEl.from, fEl.to].forEach((e) => e.addEventListener("change", () => { readFilters(); disarm(); render(); }));
     fEl.clear.addEventListener("click", () => {
       fEl.trade.value = fEl.cust.value = fEl.from.value = fEl.to.value = "";
@@ -491,7 +492,7 @@
     if (c && c.sig === sig) return c.file;
     const products = await loadProducts().catch(() => null);   // market prices for the Discount column
     const blob = await window.cbBill.make({ order: r, partner: partnerOf(r), products });
-    const file = new File([blob], window.cbBill.fileName(r.id), { type: "application/pdf" });
+    const file = new File([blob], window.cbBill.fileName(r, partnerOf(r)), { type: "application/pdf" });
     billCache.set(r.id, { sig, file });
     return file;
   }
@@ -524,7 +525,14 @@
     const phone = /^[6-9]\d{9}$/.test(r.partnerPhone || "") ? r.partnerPhone : "";
     const caption = billCaption(r);
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      toast(`Choose WhatsApp Business → ${who}${phone ? " (" + pretty(phone) + ")" : ""}`);
+      // A file can't be sent straight into one chat: the share menu opens, the admin picks
+      // WhatsApp Business, then the partner. Their number is copied to paste in WhatsApp's search.
+      let copied = false;
+      if (phone && navigator.clipboard && navigator.clipboard.writeText) {
+        copied = true;
+        navigator.clipboard.writeText(phone).catch(() => {});
+      }
+      toast(`Choose WhatsApp Business → ${who}${phone ? " (" + pretty(phone) + ")" : ""}${copied ? " · number copied, paste it in search" : ""}`);
       try { await navigator.share({ files: [file], text: caption }); return; }
       catch (err) {
         if (err && err.name === "AbortError") return;   // share sheet closed
