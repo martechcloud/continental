@@ -561,7 +561,7 @@
         list.forEach((p) => partnersById.set(p.id, p));
         const keep = partnerSelect.value;
         // Partner name (trade name – customer name). Two partners with the same name: last 4 digits added.
-        const label = (p) => p.tradeName || p.name;   // trade name
+        const label = (p) => [p.tradeName, p.name].filter(Boolean).join(" - ");   // "Trade Name - Customer Name"
         const count = {};
         list.forEach((p) => { count[label(p)] = (count[label(p)] || 0) + 1; });
         partnerSelect.replaceChildren(new Option(list.length ? "Select partner…" : "No partners found", ""),
